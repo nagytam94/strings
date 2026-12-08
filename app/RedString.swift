@@ -481,7 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsMagnification = false
-        webView.isInspectable = true
+        if #available(macOS 13.3, *) { webView.isInspectable = true }   // a Web Inspector kapcsolója 13.3-tól van; az app 13.0-tól fut
         webView.underPageBackgroundColor = hatterSzinBetolt(rejtve: rejtve)
         if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) {
             webView.setValue(false, forKey: "drawsBackground")

@@ -275,7 +275,7 @@ svg.ikon { color: inherit; }
 .t.rogzitett .t-cimke { background: var(--inset); box-shadow: var(--sink), inset 0 -3px 0 var(--madzag); }
 
 /* ── keret (csoport): szaggatott körvonalú mező a kártyák alatt, füllel ── */
-.cs { border: 1.5px dashed var(--line-2); border-radius: var(--r-keret, 12px); background: color-mix(in srgb, var(--text) 4%, transparent); }   /* épp csak sötétebb a vászonnál */
+.cs { border: 1.5px dashed var(--line-2); border-radius: var(--r-keret, 12px); background: rgba(128, 128, 128, .07); background: color-mix(in srgb, var(--text) 4%, transparent); }   /* épp csak sötétebb a vászonnál */
 .cs.kij { border-color: var(--text); border-style: solid; }
 .cs-fej {
   padding: 4px 11px 3px;
@@ -335,6 +335,8 @@ svg.ikon { color: inherit; }
 [data-szin="turkiz"] { --madzag: var(--szin-turkiz); --madzag-sotet: var(--szin-turkiz-sotet); --madzag-arny: color-mix(in srgb, var(--szin-turkiz-sotet) 28%, transparent); }
 [data-szin="kek"] { --madzag: var(--szin-kek); --madzag-sotet: var(--szin-kek-sotet); --madzag-arny: color-mix(in srgb, var(--szin-kek-sotet) 28%, transparent); }
 [data-szin="lila"] { --madzag: var(--szin-lila); --madzag-sotet: var(--szin-lila-sotet); --madzag-arny: color-mix(in srgb, var(--szin-lila-sotet) 28%, transparent); }
+/* macOS 13.0–13.1 (Safari 16.1 motor): nincs color-mix — a változóba írt keverék ott érvénytelen lenne, és az árnyék eltűnne; helyette semleges árnyék */
+@supports not (color: color-mix(in srgb, red 50%, blue)) { [data-szin]:not([data-szin="piros"]) { --madzag-arny: rgba(0, 0, 0, .22); } }
 [data-szin="szurke"] { --madzag: var(--szin-szurke); --madzag-sotet: var(--szin-szurke-sotet); --madzag-arny: color-mix(in srgb, var(--szin-szurke-sotet) 28%, transparent); }
 .m-cimke, .m-halo-cimke { font: 700 11px var(--font); }
 .m-cimke { fill: var(--text); }
@@ -413,7 +415,7 @@ input.rossz { outline: 2px solid var(--err); }
 .mentes-ido { font-size: 12.5px; font-weight: 700; }
 .mentes-al { margin-top: 3px; font: 11px/1.3 var(--mono); color: var(--text-3); }
 
-.elonezet { background: color-mix(in srgb, var(--text) 42%, transparent); }   /* sötétített papír; a --line-2 kevés */
+.elonezet { background: rgba(60, 60, 60, .42); background: color-mix(in srgb, var(--text) 42%, transparent); }   /* sötétített papír; a --line-2 kevés */
 .elo-doboz { gap: 10px; padding: 12px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--raise-hi); }
 .elo-cim { font-size: 13px; font-weight: 700; }
 .elo-keret { overflow: hidden; border-radius: var(--r-sm); background: var(--inset); }

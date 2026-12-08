@@ -64,7 +64,7 @@ echo "epit: verzió $VERZIO · repó $REPO · kimenet $KI"
 # 1. Az app lefordítása
 echo "epit: swiftc (RedString.swift)"
 forditas() {   # forditas <arch> <kimenet>
-  "$SWIFTC" -O -sdk "$SDK" -target "$1-apple-macos13.3" -framework Cocoa -framework WebKit \
+  "$SWIFTC" -O -sdk "$SDK" -target "$1-apple-macos13.0" -framework Cocoa -framework WebKit \
     "$SZKRIPT_MAPPA/RedString.swift" -o "$2" || { echo "epit: a fordítás hibára futott ($1)" >&2; exit 70; }
 }
 if [ "$UNIVERSAL" = 1 ]; then

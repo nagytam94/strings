@@ -191,10 +191,10 @@ main() {
   local t
   for t in curl shasum ditto codesign xattr; do command -v "$t" >/dev/null 2>&1 || hiba "nincs $t — ez nem egy szokásos macOS?"; done
   [ -x /usr/libexec/PlistBuddy ] || hiba "nincs PlistBuddy"
-  local mv1 mv2
-  IFS=. read -r mv1 mv2 _ <<< "$(sw_vers -productVersion 2>/dev/null || echo 0)"
-  { [ "${mv1:-0}" -gt 13 ] 2>/dev/null || { [ "${mv1:-0}" -eq 13 ] 2>/dev/null && [ "${mv2:-0}" -ge 3 ] 2>/dev/null; }; } ||
-    hiba "macOS 13.3 vagy újabb kell (ez: $(sw_vers -productVersion 2>/dev/null || echo ismeretlen))"
+  local mv1
+  IFS=. read -r mv1 _ <<< "$(sw_vers -productVersion 2>/dev/null || echo 0)"
+  [ "${mv1:-0}" -ge 13 ] 2>/dev/null ||
+    hiba "macOS 13 vagy újabb kell (ez: $(sw_vers -productVersion 2>/dev/null || echo ismeretlen))"
 
   TMP="$(mktemp -d "${TMPDIR:-/tmp}/strings-bootstrap.XXXXXX")" || exit 70
   trap takarit EXIT

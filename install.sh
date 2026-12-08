@@ -7,7 +7,7 @@
 #   ./install.sh --szaraz     csak kiírja, mit tenne
 #   STRINGS_PYTHON=<út> ./install.sh   az építéshez ezt a Pythont használja (pl. /usr/bin/python3 — „Homebrew nélkül” méréshez)
 #
-# Kell hozzá: macOS 13.3+, Command Line Tools (swiftc), Python 3.9+.
+# Kell hozzá: macOS 13+, Command Line Tools (swiftc), Python 3.9+.
 # Az adatmappához (~/RedString) nem nyúl. Kilépés: 0 rendben · 1 hiba · 2 használati hiba.
 set -euo pipefail
 
@@ -40,9 +40,9 @@ hiba() { printf 'install: HIBA — %s\n' "$*" >&2; exit 1; }
 # 1. előfeltételek
 [ "$(uname -s)" = Darwin ] || hiba "ez az app csak macOS-en fut"
 VER="$(sw_vers -productVersion 2>/dev/null || echo 0)"
-IFS=. read -r V1 V2 _ <<< "$VER"
-V1="${V1:-0}"; V2="${V2:-0}"
-{ [ "$V1" -gt 13 ] 2>/dev/null || { [ "$V1" -eq 13 ] && [ "$V2" -ge 3 ]; }; } 2>/dev/null || hiba "macOS 13.3 vagy újabb kell (ez: $VER)"
+IFS=. read -r V1 _ <<< "$VER"
+V1="${V1:-0}"
+[ "$V1" -ge 13 ] 2>/dev/null || hiba "macOS 13 vagy újabb kell (ez: $VER)"
 xcrun --find swiftc >/dev/null 2>&1 || hiba "nincs swiftc — telepítsd a Command Line Tools-t: xcode-select --install"
 
 py_jo() { [ -x "$1" ] && "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null; }
