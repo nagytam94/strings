@@ -41,8 +41,9 @@
 .rs-t { background-color: var(--acc-halvany); box-shadow: 0 0 0 2px var(--acc-halvany); border-radius: 3px; }
 .rs-akt { box-shadow: 0 0 0 2px var(--acc-vonal, var(--acc)); border-radius: 3px; }
 .l.rs-t, .l.rs-akt { border-radius: var(--r-xs); }
-.m.rs-t .m-cimke { stroke: var(--acc-halvany); stroke-width: 7px; }
-.m.rs-akt .m-cimke { stroke: var(--acc); stroke-width: 7px; fill: var(--on-acc); }
+.m.rs-t .m-halo-cimke { fill: var(--acc-halvany); stroke: var(--acc-halvany); stroke-width: 7px; }
+.m.rs-akt .m-halo-cimke { fill: var(--acc); stroke: var(--acc); stroke-width: 7px; }
+.m.rs-akt .m-cimke { fill: var(--on-acc); }
 .m.rs-t, .m.rs-akt { background: none; box-shadow: none; }
 
 /* ── fókusz mód: ami nem tartozik az elemhez, elhalványul (azonnali váltás, áttűnés nélkül) ── */

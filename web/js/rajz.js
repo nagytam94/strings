@@ -319,12 +319,16 @@ function madzagEpit(m) {
   const fogo = sv('path', { class: 'm-fogo' });
   const csA = sv('circle', { class: 'm-csomo', r: ag ? 2.4 : 3.4 });
   const csB = sv('circle', { class: 'm-csomo', r: ag ? 2.4 : 3.4 });
+  // A felirat mögötti, vászonszínű szegély KÜLÖN elem (m-halo), nem a felirat saját körvonala: a WebKit a paint-order: stroke-ot
+  // betűnként festi, így minden betű szegélye a szomszéd betűbe harapott. A szegély-elem kitöltése is vászonszín, ezért az átfedés nem látszik.
+  const cimkeHalo = sv('text', { class: 'm-halo m-halo-cimke', 'aria-hidden': 'true' });
   const cimke = sv('text', { class: 'm-cimke' });
+  const ujjelHalo = ag ? null : sv('text', { class: 'm-halo m-halo-uj', 'aria-hidden': 'true' });
   const ujjel = ag ? null : sv('text', { class: 'm-uj' });   // „ÚJ · forrás”: parancs / ügynök kötötte, amíg hozzá nem nyúlnak
   // a jelleg jele a madzag közepén (feltevés: ?, ellentmond: ≠) — az ágnak nincs
   const jel = ag ? null : sv('g', { class: 'm-jel' }, sv('circle', { r: 8 }), sv('text', { 'text-anchor': 'middle', dy: '0.36em' }));
-  g.append(arny, vonal, ...(feny ? [feny] : []), fogo, csA, csB, ...(jel ? [jel] : []), cimke, ...(ujjel ? [ujjel] : []));
-  return { g, arny, vonal, feny, fogo, csA, csB, cimke, jel, ujjel };
+  g.append(arny, vonal, ...(feny ? [feny] : []), fogo, csA, csB, ...(jel ? [jel] : []), cimkeHalo, cimke, ...(ujjel ? [ujjelHalo, ujjel] : []));
+  return { g, arny, vonal, feny, fogo, csA, csB, cimke, cimkeHalo, jel, ujjel, ujjelHalo };
 }
 
 function kozep(doc, v) {
@@ -378,12 +382,18 @@ export function madzagFrissit() {
       const betu = jelleg === 'felteves' ? '?' : jelleg === 'ellentmond' ? '≠' : '';
       if (rec.jel.lastChild.textContent !== betu) rec.jel.lastChild.textContent = betu;
     }
-    rec.cimke.setAttribute('x', ut.kozep.x); rec.cimke.setAttribute('y', ut.kozep.y - (jelleg === 'kapcsolat' ? 7 : 15));
-    if (rec.cimke.textContent !== (m.cimke || '')) rec.cimke.textContent = m.cimke || '';
+    const cimkeY = ut.kozep.y - (jelleg === 'kapcsolat' ? 7 : 15);
+    for (const t of [rec.cimkeHalo, rec.cimke]) {
+      t.setAttribute('x', ut.kozep.x); t.setAttribute('y', cimkeY);
+      if (t.textContent !== (m.cimke || '')) t.textContent = m.cimke || '';
+    }
     if (rec.ujjel) {
       const uj = m.uj ? `ÚJ${m.forras ? ` · ${m.forras}` : ''}` : '';
-      rec.ujjel.setAttribute('x', ut.kozep.x); rec.ujjel.setAttribute('y', ut.kozep.y + (jelleg === 'kapcsolat' ? 14 : 22));
-      if (rec.ujjel.textContent !== uj) rec.ujjel.textContent = uj;
+      const ujY = ut.kozep.y + (jelleg === 'kapcsolat' ? 14 : 22);
+      for (const t of [rec.ujjelHalo, rec.ujjel]) {
+        t.setAttribute('x', ut.kozep.x); t.setAttribute('y', ujY);
+        if (t.textContent !== uj) t.textContent = uj;
+      }
     }
     rec.hely = ut.kozep;
   }

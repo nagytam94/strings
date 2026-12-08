@@ -103,8 +103,8 @@ button { font: inherit; color: inherit; }
 /* ── madzag (SVG) ── */
 .m-arny, .m-vonal, .m-feny, .m-gumi { fill: none; pointer-events: none; }
 .m-fogo { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
-.m-csomo, .m-cimke, .m-uj { pointer-events: none; }
-.m-cimke, .m-uj { text-anchor: middle; }
+.m-csomo, .m-cimke, .m-uj, .m-halo { pointer-events: none; }
+.m-cimke, .m-uj, .m-halo { text-anchor: middle; }
 .tabla.madzag-huz .m-fogo, .tabla.kihuz .m-fogo { pointer-events: none; }
 /* kártya fölött a madzag nem fog eseményt: a kártya tartalma mindig kattintható (kezeles.js: kartyaFolott) */
 .tabla.kartya-folott .m-fogo { pointer-events: none; }

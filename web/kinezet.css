@@ -336,25 +336,17 @@ svg.ikon { color: inherit; }
 [data-szin="kek"] { --madzag: var(--szin-kek); --madzag-sotet: var(--szin-kek-sotet); --madzag-arny: color-mix(in srgb, var(--szin-kek-sotet) 28%, transparent); }
 [data-szin="lila"] { --madzag: var(--szin-lila); --madzag-sotet: var(--szin-lila-sotet); --madzag-arny: color-mix(in srgb, var(--szin-lila-sotet) 28%, transparent); }
 [data-szin="szurke"] { --madzag: var(--szin-szurke); --madzag-sotet: var(--szin-szurke-sotet); --madzag-arny: color-mix(in srgb, var(--szin-szurke-sotet) 28%, transparent); }
-.m-cimke {
-  font: 700 11px var(--font);
-  fill: var(--text);
-  paint-order: stroke;
-  stroke: var(--canvas);
-  stroke-width: 5px;
-  stroke-linejoin: round;
-}
+.m-cimke, .m-halo-cimke { font: 700 11px var(--font); }
+.m-cimke { fill: var(--text); }
 
 /* „ÚJ · forrás” a madzag felezőpontja alatt: ugyanaz a hang, mint a kártya .k-ujjel jele */
-.m-uj {
-  font: 700 9px var(--font);
-  letter-spacing: .1em;
-  fill: var(--text-2);
-  paint-order: stroke;
-  stroke: var(--canvas);
-  stroke-width: 4px;
-  stroke-linejoin: round;
-}
+.m-uj, .m-halo-uj { font: 700 9px var(--font); letter-spacing: .1em; }
+.m-uj { fill: var(--text-2); }
+
+/* a feliratok mögötti szegély: külön elem, a kitöltése is vászonszín (a betűnkénti festés átfedése így nem harap a szövegbe) */
+.m-halo { fill: var(--canvas); stroke: var(--canvas); stroke-linejoin: round; }
+.m-halo-cimke { stroke-width: 5px; }
+.m-halo-uj { stroke-width: 4px; }
 
 /* ── beviteli mezők: süllyesztett pirula ── */
 input {
