@@ -1,0 +1,549 @@
+/* kinezet.css — a Strings KINÉZETE: szín, árnyék, betű, forma.
+   A SZERKEZETET (pozíció, rétegek, egér-viselkedés) a tabla.css adja: itt a tabla.css-ben szabályozott elemeken nincs
+   position, left/top/right/bottom, z-index, display, pointer-events, touch-action, user-select. Csak a tokens.css
+   tokenjei: nyers szín nincs.
+   Világos téma: meleg papír, emelt krém felületek, lágy árnyék, Arial. Az EGY erős szín a madzag
+   pirosa (madzag, tűfej); a narancs a jelölésé és a fókuszé.
+   Kontraszt (mérve): a --text-3 csak a --raised-en éri el a 4,5:1-et (base 4,3 · canvas 4,1 · inset 3,6) — ezért a
+   kis szöveg ott --text-2; a --text-3 a base/canvas/inset-en csak ikonon és nagy címen marad. */
+
+/* ── alap ── */
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font: 540 13px/1.4 var(--font);
+  letter-spacing: .02em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+svg.ikon { color: inherit; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tabla:focus-visible, .szov:focus-visible { outline: none; }   /* a szövegmezőben a kurzor, a kártyán a .szerk gyűrű jelez */
+
+/* ── fejléc ── */
+.fej { background: var(--base); border-bottom: 1px solid var(--line-2); }
+
+/* A márka: a csomó-jel és mellette a név, aláhúzás nélkül (2026-12-08). */
+.marka { --jel-szel: 22px; --jel-koz: 9px; }
+.marka-jel { min-width: var(--jel-szel); }
+.marka-nev {
+  align-self: center;
+  font: 700 12px/1.4 var(--font);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.marka-tabla {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 12px;
+  border-left: 1px solid var(--line-2);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.marka-tabla:empty { padding-left: 0; border-left: 0; }
+.elv { flex: none; width: 1px; height: 22px; background: var(--line-2); }
+
+/* gombok: emelt pirula; lenyomva süllyed */
+.gomb, .ikon-gomb {
+  color: var(--text);
+  font: 600 12.5px/1 var(--font);
+  letter-spacing: .02em;
+  background: var(--raised);
+  box-shadow: var(--raise);
+}
+.gomb { height: 32px; padding: 0 13px; border-radius: var(--r-gomb, 999px); }
+.ikon-gomb { width: 32px; height: 32px; padding: 0; border-radius: min(50%, var(--r-gomb, 50%)); font-size: 16px; }
+.gomb:hover, .ikon-gomb:hover { box-shadow: var(--raise-hi); }   /* emelkedés (transform) nincs: a felirat nem ugorhat */
+.gomb:active, .ikon-gomb:active { box-shadow: var(--sink); transform: none; }
+.gomb[aria-pressed="true"], .ikon-gomb[aria-pressed="true"] {
+  background: var(--fo, var(--text));
+  color: var(--on-fo, var(--raised));
+  box-shadow: var(--sink);
+  transform: none;
+}
+.gomb.elso { background: var(--fo, var(--text)); color: var(--on-fo, var(--raised)); }
+.gomb:disabled, .ikon-gomb:disabled { opacity: .38; cursor: default; box-shadow: var(--raise); transform: none; }
+
+.zoom-ertek {
+  min-width: 52px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-gomb, 999px);
+  color: var(--text);
+  background: var(--inset);
+  box-shadow: var(--sink);
+  font: 600 11.5px/1 var(--mono);
+}
+.jelolt-szamlalo { padding-right: 8px; }
+.jelolt-szamlalo b {
+  min-width: 20px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--on-acc);
+  font: 700 11px/1 var(--mono);
+  text-align: center;
+}
+
+/* mentési állapot: a forma is jelez (négyzet = hiba), nem csak a szín */
+.allapot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 112px;
+  font: 600 10.5px/1 var(--font);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.allapot::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.allapot[data-s="ment"]::before, .allapot[data-s="tolt"]::before { background: var(--acc); }
+.allapot[data-s="olvas"] { color: var(--text); }
+.allapot[data-s="olvas"]::before { background: var(--err); border-radius: 1px; }
+.allapot[data-s="hiba"] { color: var(--text); }
+.allapot[data-s="hiba"]::before { background: var(--err); border-radius: 1px; }
+
+/* ── tábla ── */
+.tabla { background-color: var(--canvas); }
+.racs path { stroke: var(--racs); }   /* a pöttyrácsot a JS rajzolja a `.racs` SVG-re: a pötty színe a `--racs` token */
+.ures-uzenet { font: 600 19px/1.3 var(--font); color: var(--text-3); }
+.sugo { font: 600 10px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.keret { border: 1.5px dashed var(--text); border-radius: 2px; background: var(--line); }
+
+/* ── kártya: jegyzetlap a falon ──
+   A gyűrű (--gyuru), a felső csík (--csik) és az árnyék (--arny) külön változó, hogy az állapotok összeadódjanak. */
+.k {
+  --gyuru: 0 0 0 0 transparent;
+  --csik: inset 0 0 0 0 transparent;
+  --arny: var(--papir);
+  padding-top: 13px;
+  padding-bottom: 9px;
+  border-radius: var(--r-kartya, 6px);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--gyuru), var(--csik), var(--arny);
+}
+.k.gyerek { --csik: inset 0 2px 0 var(--cerna); }        /* kihúzott gyerek-kártya: sötét cérna a felső élén */
+.k.kij { --gyuru: 0 0 0 2px var(--text); }
+.k.szerk { --gyuru: 0 0 0 2px var(--line-2); }            /* szerkesztés közben halványabb, mint a kijelölés */
+.k.cel { --gyuru: 0 0 0 2px var(--acc-vonal, var(--acc)); }                 /* a madzag célpontja */
+.tabla.huz .k.kij { --arny: var(--papir-fent); }          /* húzás közben a lap emelkedik */
+.k.uj { outline: 1.5px dashed var(--text-2); outline-offset: -1.5px; }   /* ügynök tette fel; az outline nem változtat a méreten */
+
+/* tűfej: a kártya tetején tartja a lapot a falon; a tű a FŐ TÉMA jele, ezért a feje jóval nagyobb */
+.k-tu, .t-fej {
+  --gyuru: 0 0 0 0 transparent;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--madzag-feny) 0 16%, transparent 17%), var(--madzag);
+}
+.k-tu {
+  width: 13px;
+  height: 13px;
+  box-shadow: var(--gyuru), inset -1px -2px 2px var(--madzag-sotet), 1px 2px 3px var(--madzag-arny);
+}
+.t-fej {
+  width: 26px;
+  height: 26px;
+  box-shadow: var(--gyuru), inset -2px -3px 5px var(--madzag-sotet), 3px 6px 11px var(--madzag-arny);
+}
+.k-tu:hover { transform: translate(-50%, -50%) scale(1.15); }
+.t-fej:hover { transform: translate(-50%, -50%) scale(1.12); }
+.t.kij .t-fej { --gyuru: 0 0 0 2px var(--text); }
+.t.cel .t-fej { --gyuru: 0 0 0 2.5px var(--acc-vonal, var(--acc)); }
+
+.k-ujjel {
+  padding: 3px 5px;
+  border: 1px solid var(--text-2);
+  border-radius: 3px;
+  background: var(--raised);
+  color: var(--text-2);
+  font: 700 9px/1 var(--font);
+  letter-spacing: .1em;
+}
+.k-fej { padding-left: 14px; padding-right: 14px; }
+/* javaslat-kártya (kutatásból született): narancs szaggatott körvonal, alul elfogad / elvet */
+.k.javaslat { outline: 1.5px dashed var(--acc-vonal, var(--acc)); outline-offset: -1.5px; }
+.k-javaslat { display: flex; gap: 8px; padding: 9px 14px 3px; }
+.k-javaslat .gomb { flex: 1; justify-content: center; }
+/* folyamatban lévő kutatás jelvénye a kérő kártyán / alponton (kutatas.js teszi rá az attribútumot) */
+.k[data-kutatas]::after, .p[data-kutatas]::after {
+  content: attr(data-kutatas-felirat);
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--acc);
+  color: var(--on-acc);
+  font: 700 10px/1 var(--font);
+  letter-spacing: .05em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.k[data-kutatas]::after { right: 10px; top: 0; transform: translateY(-50%); }
+.p[data-kutatas]::after { right: 38px; top: 50%; transform: translateY(-50%); }
+.k[data-kutatas="var"]::after, .p[data-kutatas="var"]::after { background: var(--inset); color: var(--text-2); }
+.k-cim { font: 700 14px/1.3 var(--font); color: var(--text); }
+.k-lakat { padding-top: 3px; color: var(--text-3); }       /* a rögzítést a lakat jelzi, más nem */
+.szov:empty::before { color: var(--text-3); font-weight: 500; }
+.t.rogzitett .t-cimke:empty::before { color: var(--text-2); }   /* süllyesztett (inset) címkén a --text-3 kevés */
+
+/* ── alpontok: a pötty alakja jelzi a szintet (tömör kör · karika · négyzet · vonás) ── */
+.k-pontok:not(:empty) { padding-top: 5px; }
+.p { padding: 2.5px 14px; font-size: 13px; line-height: 1.45; color: var(--text-2); }   /* az 1–3. szint bal térközét a tabla.css adja */
+.p-potty { --pc: var(--text-3); width: 14px; height: 20px; }
+.p-potty:hover { --pc: var(--text); }
+.p-potty::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--pc); }
+.p[data-szint="1"] .p-potty::before { width: 7px; height: 7px; background: transparent; border: 1.5px solid var(--pc); }
+.p[data-szint="2"] .p-potty::before { width: 4px; height: 4px; border-radius: 0; }
+.p[data-szint="3"] .p-potty::before { width: 6px; height: 1.5px; border-radius: 1px; }
+.p.kihuzott .p-potty { color: var(--cerna); }              /* az ág-ikon van benne, pötty nincs */
+.p.kihuzott .p-potty::before { content: none; }
+.p.cel { background: var(--acc-halvany); }
+
+/* jelölés = szövegkiemelő toll: félmagas narancs sáv a szöveg alatt (a narancs itt háttér, a szöveg sötét) */
+.p.jelolt .p-szoveg, .k.jelolt .k-cim { box-shadow: inset 0 -0.62em 0 var(--acc-halvany); color: var(--text); }
+.jel {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  font: 700 10px/1 var(--font);
+  opacity: 0;
+}
+:where(.p, .k-fej):hover .jel { opacity: .45; }
+.jel:hover, .jel:focus-visible { opacity: 1; color: var(--text); }
+.jel.aktiv { opacity: 1; background: var(--acc); color: var(--on-acc); }
+
+/* kötőpont a sor két végén és a kártya alján: csak a kártya fölött, kijelölve, vagy madzaghúzás közben látszik */
+.p-kotes, .k-alja {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text);
+  background: var(--raised);
+  opacity: 0;
+}
+.k:hover :is(.p-kotes, .k-alja), .k.kij :is(.p-kotes, .k-alja), .tabla.madzag-huz :is(.p-kotes, .k-alja) { opacity: 1; }
+:is(.p-kotes, .k-alja):hover { background: var(--madzag); }
+
+/* szélesség-fogó: hover-re 2×22 px-es csík a közepén (inline-block + teljes magas távtartó: nincs pozíció, nincs display a fogón) */
+.k-meret { font-size: 0; line-height: 0; text-align: center; }
+.k-meret::before, .k-meret::after { content: ""; display: inline-block; vertical-align: middle; }
+.k-meret::before { width: 0; height: 100%; }
+.k-meret::after { width: 2px; height: 22px; border-radius: 1px; background: var(--line-2); opacity: 0; }
+.k-meret:hover::after { opacity: 1; }
+
+/* ── link-csempe: süllyesztett kút, hover-re kiemelkedik ── */
+.k-linkek { padding: 8px 14px 2px; }
+.l { padding: 5px; border-radius: var(--r-xs); background: var(--inset); box-shadow: var(--sink); }
+.l:hover { box-shadow: var(--raise); }
+.l-balo { width: 46px; height: 30px; border-radius: 4px; background: var(--base); }
+.l-youtube .l-balo { width: 54px; }
+.l-ikon { color: var(--text-3); }
+.van-kep .l-ikon { visibility: hidden; }                   /* a kép takarja az ikont */
+/* YouTube: a kép fölött kis sötét kör a lejátszás-ikonnal (az isolation a pozicionált képréteg fölé emeli) */
+.l-youtube .l-ikon {
+  visibility: visible;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--raised);
+}
+.l-youtube .l-ikon .ikon { width: 9px; height: 9px; fill: currentColor; }
+.l-cim { font: 600 12px/1.3 var(--font); color: var(--text); }
+.l-al { font-size: 10.5px; line-height: 1.3; color: var(--text-2); }
+.l-x { width: 16px; height: 16px; border-radius: 50%; background: transparent; color: var(--text-3); opacity: 0; }
+.l:hover .l-x, .l:focus-visible .l-x, .l-x:focus-visible { opacity: 1; }
+.l-x:hover { color: var(--err); }
+
+/* ── tű: a fő téma címe a fej mellett — nagyobb és vastagabb, mint a kártyacím (14px) ── */
+.t-cimke {
+  height: 38px;
+  padding: 0 16px 0 14px;
+  border-radius: var(--r-gomb, 999px);
+  background: var(--raised);
+  box-shadow: var(--raise), inset 0 -3px 0 var(--madzag);   /* piros madzag-csík alul: a téma a madzagok gyűjtőpontja */
+  font: 800 20px/38px var(--font);
+  letter-spacing: .01em;
+  color: var(--text);
+}
+.t.rogzitett .t-cimke { background: var(--inset); box-shadow: var(--sink), inset 0 -3px 0 var(--madzag); }
+
+/* ── keret (csoport): szaggatott körvonalú mező a kártyák alatt, füllel ── */
+.cs { border: 1.5px dashed var(--line-2); border-radius: var(--r-keret, 12px); background: color-mix(in srgb, var(--text) 4%, transparent); }   /* épp csak sötétebb a vászonnál */
+.cs.kij { border-color: var(--text); border-style: solid; }
+.cs-fej {
+  padding: 4px 11px 3px;
+  border-radius: 8px 8px 0 0;
+  background: var(--inset);
+  color: var(--text-2);
+  font: 800 11.5px var(--font);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.cs-fej.nevtelen { color: var(--text-3); font-weight: 600; }
+.cs.kij .cs-fej { background: var(--text); color: var(--raised); }
+.cs-meret::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px;
+  border-right: 2px solid var(--line-2); border-bottom: 2px solid var(--line-2); border-radius: 0 0 4px 0; }
+.cs.kij .cs-meret::after { border-color: var(--text); }
+
+/* ── madzag (SVG) ── */
+.m-vonal { stroke: var(--madzag); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.m-arny {
+  stroke: var(--madzag-arny);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translate(1px, 3px);
+}
+.m-feny { stroke: var(--madzag-feny); stroke-width: 1; stroke-dasharray: 2 5; stroke-linecap: round; }   /* a sodrás jelzése */
+.m-csomo { fill: var(--madzag-sotet); }
+.m:hover .m-vonal { stroke-width: 3; }                     /* a .m-fogo hover-je a csoportra hat */
+.m.kij .m-vonal { stroke-width: 3.6; }
+/* szülő–gyerek ág: sötét cérna, árnyék nélkül */
+.m.ag .m-vonal { stroke: var(--cerna); stroke-width: 1.5; }
+.m.ag .m-arny { stroke: transparent; }
+.m.ag .m-csomo { fill: var(--cerna); }
+.m.ag:hover .m-vonal { stroke-width: 2.4; }
+.m.ag.kij .m-vonal { stroke-width: 3; }
+.m-gumi { stroke: var(--madzag); stroke-width: 2.4; stroke-dasharray: 4 5; stroke-linecap: round; }   /* a húzott madzag */
+/* a madzag jellege — feltevés: szaggatott piros, kérdőjellel · ellentmond: sötét, ≠ jellel */
+.m.j-felteves .m-vonal, .m.j-felteves .m-arny { stroke-dasharray: 9 7; }
+.m.j-felteves .m-feny, .m.j-ellentmond .m-feny { stroke: transparent; }
+.m.j-ellentmond:not([data-szin]) .m-vonal { stroke: var(--text); }
+.m.j-ellentmond:not([data-szin]) .m-csomo { fill: var(--text); }
+.m-jel circle { fill: var(--raised); stroke: var(--madzag); stroke-width: 1.6; }
+.m-jel text { font: 800 11px var(--font); fill: var(--madzag); }
+.m.j-ellentmond:not([data-szin]) .m-jel circle { stroke: var(--text); }
+.m.j-ellentmond:not([data-szin]) .m-jel text { fill: var(--text); }
+/* színes ellentmondás: a madzag színének sötét árnyalata (a ≠ jel mellett ez adja a „nehezebb” hangot) */
+.m.j-ellentmond[data-szin] .m-vonal { stroke: var(--madzag-sotet); }
+.m.j-ellentmond[data-szin] .m-jel circle { stroke: var(--madzag-sotet); }
+.m.j-ellentmond[data-szin] .m-jel text { fill: var(--madzag-sotet); }
+
+/* ── szín: a tű (.t) és a madzag (g.m) data-szin attribútuma (csak a zárt készlet kulcsa kerül oda: modell.js SZINEK) állítja
+   a helyi --madzag változókat, így a fenti szabályok maguktól színeződnek; szín nélkül a :root piros értékei élnek. A menü mintái ugyanezt használják. ── */
+[data-szin="piros"] { --madzag: var(--szin-piros); --madzag-sotet: var(--szin-piros-sotet); }
+[data-szin="narancs"] { --madzag: var(--szin-narancs); --madzag-sotet: var(--szin-narancs-sotet); --madzag-arny: color-mix(in srgb, var(--szin-narancs-sotet) 28%, transparent); }
+[data-szin="sarga"] { --madzag: var(--szin-sarga); --madzag-sotet: var(--szin-sarga-sotet); --madzag-arny: color-mix(in srgb, var(--szin-sarga-sotet) 28%, transparent); }
+[data-szin="zold"] { --madzag: var(--szin-zold); --madzag-sotet: var(--szin-zold-sotet); --madzag-arny: color-mix(in srgb, var(--szin-zold-sotet) 28%, transparent); }
+[data-szin="turkiz"] { --madzag: var(--szin-turkiz); --madzag-sotet: var(--szin-turkiz-sotet); --madzag-arny: color-mix(in srgb, var(--szin-turkiz-sotet) 28%, transparent); }
+[data-szin="kek"] { --madzag: var(--szin-kek); --madzag-sotet: var(--szin-kek-sotet); --madzag-arny: color-mix(in srgb, var(--szin-kek-sotet) 28%, transparent); }
+[data-szin="lila"] { --madzag: var(--szin-lila); --madzag-sotet: var(--szin-lila-sotet); --madzag-arny: color-mix(in srgb, var(--szin-lila-sotet) 28%, transparent); }
+[data-szin="szurke"] { --madzag: var(--szin-szurke); --madzag-sotet: var(--szin-szurke-sotet); --madzag-arny: color-mix(in srgb, var(--szin-szurke-sotet) 28%, transparent); }
+.m-cimke {
+  font: 700 11px var(--font);
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+/* „ÚJ · forrás” a madzag felezőpontja alatt: ugyanaz a hang, mint a kártya .k-ujjel jele */
+.m-uj {
+  font: 700 9px var(--font);
+  letter-spacing: .1em;
+  fill: var(--text-2);
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* ── beviteli mezők: süllyesztett pirula ── */
+input {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-gomb, 999px);
+  background: var(--inset);
+  box-shadow: var(--sink);
+  color: var(--text);
+  font: 600 12px/1 var(--font);
+  letter-spacing: .02em;
+}
+input::placeholder { color: var(--text-2); opacity: 1; }
+input.rossz { outline: 2px solid var(--err); }
+.m-cimke-szerk { text-align: center; }
+
+/* ── lebegő elemek ── */
+.szellem {                                                 /* a kihúzott alpont árnyéka */
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow: var(--papir-fent);
+  color: var(--text);
+  font: 600 12.5px/1.3 var(--font);
+  opacity: .85;
+}
+.szellem.kint { opacity: 1; box-shadow: inset 2px 0 0 var(--cerna), var(--papir-fent); }   /* már a kártyán kívül: kész gyerek-kártya */
+
+.menu { padding: 5px; border-radius: var(--r-sm); background: var(--raised); box-shadow: var(--raise-hi); }
+.menu-tetel {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 600 12.5px/1 var(--font);
+}
+.menu-tetel:hover { background: var(--base); }
+.menu-tetel.veszely { color: var(--err); }
+.menu-ikon { color: var(--text-2); }
+.menu-megj { max-width: 260px; padding: 2px 12px 6px 30px; font-size: 11px; line-height: 1.35; color: var(--muted, #8a8f98); }
+.menu-elv { height: 1px; margin: 4px 0; background: var(--line); }
+.menu-szinek { display: flex; gap: 6px; padding: 5px 8px 6px 8px; }
+.menu-szin {
+  flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, var(--madzag-feny) 0 16%, transparent 17%), var(--madzag);
+  box-shadow: inset -1px -2px 2px var(--madzag-sotet);
+}
+.menu-szin:hover { transform: scale(1.12); }
+.menu-szin:focus-visible { outline: 2px solid var(--acc-vonal, var(--acc)); outline-offset: 2px; }
+.menu-szin[aria-checked="true"] { box-shadow: inset -1px -2px 2px var(--madzag-sotet), 0 0 0 2px var(--raised), 0 0 0 4px var(--text); }
+.menu-tetel:disabled { color: var(--text-3); cursor: default; }
+.menu-tetel:disabled:hover { background: transparent; }
+
+.link-ker { align-items: center; padding: 7px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--raise-hi); }
+
+.panel { padding: 16px; background: var(--base); border-left: 1px solid var(--line-2); }
+.panel-fej { margin-bottom: 8px; }
+.panel-cim { font: 700 12px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; }
+.panel-leiras, .panel-ures { margin: 0 0 14px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.mentes { padding: 10px 12px; border-radius: var(--r-sm); background: var(--raised); box-shadow: var(--raise); }
+.mentes + .mentes { margin-top: 8px; }
+.mentes-ido { font-size: 12.5px; font-weight: 700; }
+.mentes-al { margin-top: 3px; font: 11px/1.3 var(--mono); color: var(--text-3); }
+
+.elonezet { background: color-mix(in srgb, var(--text) 42%, transparent); }   /* sötétített papír; a --line-2 kevés */
+.elo-doboz { gap: 10px; padding: 12px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--raise-hi); }
+.elo-cim { font-size: 13px; font-weight: 700; }
+.elo-keret { overflow: hidden; border-radius: var(--r-sm); background: var(--inset); }
+.elo-megj { font-size: 11px; line-height: 1.4; color: var(--text-3); }
+
+.ertesites {
+  padding: 9px 16px;
+  border-radius: var(--r-gomb, 999px);
+  background: var(--text);
+  color: var(--raised);
+  box-shadow: var(--papir-fent);
+  font: 600 12.5px/1.3 var(--font);
+}
+.ertesites .gomb { height: 26px; padding: 0 11px; font-size: 11.5px; }
+
+/* tartós jelzés: a tábla csak olvasható (régi háttérprogram) — nem tűnik el, amíg a gazda újra nem indítja az appot */
+.csak-olvashato {
+  padding: 9px 16px;
+  background: var(--text);
+  color: var(--raised);
+  font: 600 12.5px/1.4 var(--font);
+  text-align: center;
+}
+
+.hiba-lap { background: var(--canvas); color: var(--text); }
+.hiba-doboz { max-width: 420px; padding: 26px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--raise-hi); }
+.hiba-doboz h2 { margin: 0 0 8px; font: 700 16px/1.3 var(--font); }
+.hiba-doboz p { margin: 0 0 18px; line-height: 1.5; color: var(--text-2); }
+
+/* ── mozgás: csak a --dur-* és az --ease; mozgáscsökkentésnél nincs átmenet ── */
+@keyframes villan-kartya { 0%, 60% { box-shadow: 0 0 0 3px var(--acc-vonal, var(--acc)), var(--csik), var(--arny); } }   /* 3 px narancs gyűrű, majd elhalványul */
+@keyframes villan-sor { 0%, 60% { box-shadow: inset 0 0 0 3px var(--acc-vonal, var(--acc)); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* SZABÁLY: áttűnés csak olyan tulajdonságra megy, amit a böngészőmotor NEM külön rétegen animál (árnyék, szín).
+     Az `opacity` és a `transform` áttűnése alatt a nagyított / eltolt tábla (.vilag) egésze külön rétegre kerül, és a
+     szövege arra az időre egy képponttal elugrik (felhasználói jelzés: „megugrik amikor ráviszem és visszamegy”).
+     Ezért ami ráhúzásra jelenik meg vagy nő (kötőpont, jelölő gomb, tűfej), az azonnal vált. Őrzi: a végigjátszás. */
+  .gomb, .ikon-gomb, .menu-tetel { transition: box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+  .k, .l { transition: box-shadow var(--dur-fast) var(--ease); }
+  .k-tu, .t-fej { transition: box-shadow var(--dur-fast) var(--ease); }
+  .jel, .l-x, .p-kotes, .k-alja { transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .k.villan { animation: villan-kartya 1.2s var(--ease); }
+  .p.villan { animation: villan-sor 1.2s var(--ease); }
+}
+
+/* mozgáscsökkentés: a jelölésre ugrás statikus gyűrű 1,2 mp-ig (lépcsős időzítés: nincs elhalványulás, csak eltűnik) */
+@media (prefers-reduced-motion: reduce) {
+  .k.villan { animation: villan-kartya 1.2s steps(1, end); }
+  .p.villan { animation: villan-sor 1.2s steps(1, end); }
+}
+
+
+/* ── tű-méretek: fő téma (a tábla címe-rangú) · téma (alap, fent) · jelző (kicsi) ── */
+.t.fo .t-fej { width: 36px; height: 36px; box-shadow: var(--gyuru), inset -3px -4px 7px var(--madzag-sotet), 4px 8px 14px var(--madzag-arny); }
+.t.fo .t-cimke {
+  height: 54px;
+  padding: 0 24px 0 20px;
+  font: 900 30px/54px var(--font);
+  letter-spacing: 0;
+  box-shadow: var(--raise-hi), inset 0 -4px 0 var(--madzag);
+}
+.t.fo.rogzitett .t-cimke { box-shadow: var(--sink), inset 0 -4px 0 var(--madzag); }
+.t.jelzo .t-fej { width: 17px; height: 17px; box-shadow: var(--gyuru), inset -1px -2px 3px var(--madzag-sotet), 2px 4px 7px var(--madzag-arny); }
+.t.jelzo .t-cimke { height: 22px; padding: 0 9px; font: 700 11.5px/22px var(--font); letter-spacing: 0; box-shadow: var(--raise); }
+.t.jelzo.rogzitett .t-cimke { box-shadow: var(--sink); }
+
+/* ── alpont átrendezése: a beszúrás helye ── */
+.p.beszur { box-shadow: inset 0 2px 0 var(--acc-vonal, var(--acc)); }
+.p.beszur-utan { box-shadow: inset 0 -2px 0 var(--acc-vonal, var(--acc)); }
+
+/* ── a tábla neve: gomb (váltás másik táblára) ── */
+button.marka-tabla { border-top: 0; border-right: 0; border-bottom: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+button.marka-tabla:hover { color: var(--text); }
+button.marka-tabla:empty { display: none; }
+
+/* ── súgó-panel ── */
+.sugo-resz { margin-top: 18px; }
+.sugo-cim { margin: 0 0 8px; font: 700 10px/1.3 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+.sugo-lista { display: grid; grid-template-columns: 1fr; gap: 2px 0; margin: 0; }
+.sugo-lista dt { font: 700 12.5px/1.35 var(--font); color: var(--text); }
+.sugo-lista dd { margin: 0 0 8px; font: 500 12.5px/1.35 var(--font); color: var(--text-2); }
+
+
+/* ── csatolmányok: kép a kártyán, előnézetek ── */
+.l.l-kepes { padding: 4px; }
+.l-nagykep { border-radius: 4px; background: var(--base); }
+.l-kepes .l-x { background: var(--raised); box-shadow: var(--raise); opacity: 0; }
+.l-kepes:hover .l-x { opacity: 1; }
+.elo-kep { border-radius: var(--r-sm); background: var(--inset); }
+.elo-szoveg { padding: 18px 22px; border-radius: var(--r-sm); background: var(--base); font: 500 13.5px/1.6 var(--font); color: var(--text); user-select: text; -webkit-user-select: text; }
+.elo-szoveg.nyers { font: 500 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.elo-ures { margin: 0; padding: 18px; color: var(--text-2); font-size: 13px; }
+.elo-lista { border-radius: var(--r-sm); background: var(--base); padding: 4px; }
+.ml-nyit { padding: 7px 8px; border-radius: var(--r-xs); background: transparent; font: 600 12.5px/1.3 var(--font); color: var(--text); }
+.ml-nyit:hover { background: var(--raised); }
+.ml-ikon { color: var(--text-3); display: inline-flex; }
+.ml-mappa .ml-ikon { color: var(--madzag); }
+.ml-meret { font: 500 11px/1 var(--font); color: var(--text-3); }
+
+/* ── formázott Markdown az előnézetben ── */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.2em 0 .45em; line-height: 1.25; color: var(--text); }
+.md h1 { font-size: 22px; font-weight: 800; }
+.md h2 { font-size: 18px; font-weight: 800; padding-bottom: 4px; box-shadow: inset 0 -1px 0 var(--line); }
+.md h3 { font-size: 15px; font-weight: 700; }
+.md h4, .md h5, .md h6 { font-size: 13.5px; font-weight: 700; color: var(--text-2); }
+.md p, .md ul, .md ol, .md blockquote, .md pre, .md table { margin: 0 0 .8em; }
+.md ul, .md ol { padding-left: 1.4em; }
+.md li { margin: .15em 0; }
+.md li.md-pipas { list-style: none; margin-left: -1.3em; }
+.md li.md-pipas > input { margin: 0 .5em 0 0; vertical-align: -1px; accent-color: var(--acc); }
+.md blockquote { margin-left: 0; padding: 2px 0 2px 14px; box-shadow: inset 3px 0 0 var(--madzag); color: var(--text-2); }
+.md code { padding: 1px 5px; border-radius: 4px; background: var(--inset); font: 500 .9em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.md pre.md-kod { padding: 12px 14px; border-radius: var(--r-xs); background: var(--inset); overflow: auto; }
+.md pre.md-kod code { padding: 0; background: transparent; font-size: 12px; }
+.md pre.md-fejlec { padding: 8px 12px; border-radius: var(--r-xs); background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); font: 500 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.md hr { height: 1px; margin: 1.2em 0; border: 0; background: var(--line-2); }
+.md table { border-collapse: collapse; font-size: 12.5px; }
+.md th, .md td { padding: 5px 10px; text-align: left; box-shadow: inset 0 -1px 0 var(--line); }
+.md th { font-weight: 700; color: var(--text-2); }
+.md a.md-link { color: var(--madzag); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.md .md-wiki { padding: 0 3px; border-radius: 3px; background: var(--acc-halvany); }
+.md .md-csonk { color: var(--text-3); font-size: 12px; }

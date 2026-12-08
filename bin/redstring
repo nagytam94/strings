@@ -1,0 +1,40 @@
+#!/bin/sh
+# redstring — sh-burkoló: a saját (symlinken át is feloldott) helyéből számolja a repó gyökerét.
+src="$0"
+while [ -L "$src" ]; do
+  dir=$(cd "$(dirname "$src")" && pwd)
+  link=$(readlink "$src")
+  case "$link" in
+    /*) src="$link" ;;
+    *) src="$dir/$link" ;;
+  esac
+done
+dir=$(cd "$(dirname "$src")" && pwd)
+repo=$(dirname "$dir")
+# Python-választás: app-bundle-ben (…/Contents/Resources/app/bin/redstring) a bundle saját Pythonja
+# (../python-<arch>/bin/python3, a futó architektúra szerint — Rosettán x86_64); egyébként Homebrew, majd a PATH-os python3.
+# 3.9-nél régebbi Pythont nem használunk.
+# a bundle aláírt: ne írjon bele bájtkódot — és máshol se szemeteljen. A változó a Python ELSŐ indítása előtt
+# kell (a verzió-ellenőrző hívás is betölti a standard könyvtárat: a beépített Python mappájába pyc-t írna, és a pecsét törne).
+export PYTHONDONTWRITEBYTECODE=1
+py=""
+case "$dir" in
+  */Contents/Resources/app/bin)
+    cand="$(dirname "$repo")/python-$(uname -m)/bin/python3"
+    if [ -x "$cand" ]; then
+      py="$cand"
+      "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1 || {
+        echo "redstring: hiba: a csomagolt Python nem használható (3.9 vagy újabb kell): $py" >&2; exit 1; }
+    fi ;;
+esac
+if [ -z "$py" ]; then
+  for cand in /opt/homebrew/bin/python3 python3; do
+    if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+      py="$cand"; break
+    fi
+  done
+fi
+[ -n "$py" ] || { echo "redstring: hiba: nincs használható Python (3.9 vagy újabb kell; pl. brew install python)" >&2; exit 1; }
+# A `python -m` a FUTTATÁS mappáját tenné a keresési út elejére: ha ott is van `redstring/` csomag (pl. a repó egy másik
+# példánya vagy munkafája), AZ futna e helyett. Ezért a saját repó kerül a legelejére, és onnan töltjük a parancsot.
+exec "$py" -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from redstring import cli; cli._utf8(); sys.exit(cli.main())' "$repo" "$@"

@@ -1,0 +1,68 @@
+/* beallitasok.css — a Beállítások-panel (js/beallitasok.js). Önálló fájl: a szerkezet (szélesség, rács) és a kinézet együtt,
+   csak a tokens.css / temak.css tokenjeivel, így minden kinézetben és módban követi a témát. */
+
+.bea-panel { width: 440px; z-index: 31; padding-bottom: 28px; }
+.bea-resz { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-2); }
+.bea-panel .panel-fej + .bea-resz, .bea-panel .bea-hiba + .bea-resz { margin-top: 8px; padding-top: 0; border-top: 0; }
+.bea-cim { margin: 0 0 10px; font: 700 10.5px/1.3 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+.bea-sugo { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.bea-hiba { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--inset); box-shadow: inset 3px 0 0 var(--err); color: var(--text); font-size: 12px; line-height: 1.45; }
+.bea-figyelem { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--inset); box-shadow: inset 3px 0 0 var(--acc-vonal, var(--acc)); color: var(--text); font-size: 12px; line-height: 1.5; }
+
+/* kinézet-csempék */
+.bea-csempek { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; }
+.bea-csempe { display: grid; gap: 2px; padding: 6px 6px 8px; border: 0; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--raise); text-align: left; cursor: pointer; color: var(--text); }
+.bea-csempe:hover { box-shadow: var(--raise-hi); }
+.bea-csempe[aria-checked="true"] { box-shadow: 0 0 0 2px var(--text); }
+.bea-csempe-nev { padding: 4px 4px 0; font: 700 12.5px/1.2 var(--font); }
+.bea-csempe-motto { padding: 0 4px; font-size: 10.5px; line-height: 1.3; color: var(--text-2); }
+/* az előnézet: a csempe saját data-kinezet / data-mod attribútuma miatt saját tokeneket kap (a temak.css szelektorai nem csak a gyökérre szólnak) */
+.bea-minta { position: relative; display: block; height: 58px; overflow: hidden; border-radius: var(--r-sm); background: var(--canvas); font-family: var(--font); }
+.bea-minta-kartya { position: absolute; left: 9px; top: 12px; display: grid; gap: 5px; width: 50px; padding: 7px 7px 8px; border-radius: var(--r-kartya, 6px); background: var(--raised); box-shadow: var(--papir); }
+.bea-minta-sor { display: block; height: 3px; border-radius: 2px; background: var(--text); }
+.bea-minta-sor.rovid { width: 60%; background: var(--text-3); }
+.bea-minta-madzag { position: absolute; left: 56px; top: 25px; width: 40px; height: 2.4px; border-radius: 2px; background: var(--madzag); transform: rotate(-14deg); transform-origin: 0 50%; }
+.bea-minta-tu { position: absolute; left: 31px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--madzag-feny) 0 16%, transparent 17%), var(--madzag); box-shadow: 0 1px 2px var(--madzag-arny); }
+.bea-minta-betu { position: absolute; right: 9px; bottom: 5px; font-size: 17px; font-weight: 600; line-height: 1; color: var(--text); }
+.bea-minta::after { content: ""; position: absolute; right: 9px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); }
+
+/* világos / sötét / rendszer */
+.bea-mod { display: flex; gap: 4px; margin-top: 10px; padding: 3px; border-radius: var(--r-gomb, 999px); background: var(--inset); box-shadow: var(--sink); }
+.bea-mod-gomb { flex: 1; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-gomb, 999px); background: transparent; color: var(--text); font: 600 12px/1 var(--font); cursor: pointer; }
+.bea-mod-gomb[aria-checked="true"] { background: var(--fo, var(--text)); color: var(--on-fo, var(--raised)); }
+.bea-mod-gomb:disabled { cursor: default; opacity: .45; }
+.bea-mod + .bea-sugo { margin-top: 8px; }
+
+/* sorok, jelzések */
+.bea-fej-sor { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12.5px; color: var(--text); }
+.bea-sor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; font-size: 12.5px; color: var(--text); }
+.bea-sor small { color: var(--text-2); font-size: 11px; }
+.bea-jelzes { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--font); letter-spacing: .04em; color: var(--text); }
+.bea-jelzes::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.bea-jelzes[data-s="van"]::before { background: var(--ok); }
+.bea-jelzes[data-s="nincs"]::before { background: var(--err); border-radius: 1px; }
+.bea-jelzes[data-s="var"]::before { background: var(--acc-vonal, var(--acc)); }
+.bea-ut, .bea-kimenet { font: 500 11.5px/1.5 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.bea-ut { padding: 1px 5px; border-radius: var(--r-xs); background: var(--inset); }
+.bea-ut-sor { margin: 0 0 6px; }
+.bea-kimenet { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--inset); white-space: pre-wrap; }
+.bea-gombok { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bea-doboz { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--inset); }
+.bea-doboz p { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--text); }
+.bea-mezo-sor { display: flex; gap: 8px; }
+.bea-mezo-sor input { flex: 1; min-width: 0; }
+.bea-link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* kapcsoló */
+.bea-kapcsolo { display: flex; align-items: flex-start; gap: 12px; width: 100%; margin-top: 10px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.bea-kapcsolo:disabled { cursor: default; opacity: .5; }
+.bea-kapcsolo-sin { position: relative; flex: none; width: 36px; height: 20px; margin-top: 1px; border-radius: 999px; background: var(--inset); box-shadow: inset 0 0 0 1.5px var(--text-3); }
+.bea-kapcsolo-gomb { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-3); }
+.bea-kapcsolo[aria-checked="true"] .bea-kapcsolo-sin { background: var(--fo, var(--text)); box-shadow: none; }
+.bea-kapcsolo[aria-checked="true"] .bea-kapcsolo-gomb { left: 19px; background: var(--on-fo, var(--raised)); }
+.bea-kapcsolo-szoveg { display: grid; gap: 2px; font-size: 12.5px; }
+.bea-kapcsolo-szoveg small { font-size: 11.5px; line-height: 1.4; color: var(--text-2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bea-csempe, .bea-mod-gomb, .bea-kapcsolo-sin { transition: box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+}

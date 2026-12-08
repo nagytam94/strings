@@ -1,0 +1,65 @@
+/* Strings — tokenek. Az alap egy világos, meleg papír-téma; alul a Strings saját kiegészítése: a piros madzag. */
+:root {
+  color-scheme: light;
+
+  /* felületek — rétegzett meleg neutrálisok */
+  --canvas: #E0DBD2;
+  --base: #E5E1D8;
+  --raised: #F9F6EE;
+  --inset: #D4CFC4;
+
+  /* tinta */
+  --text: #2B2823;
+  --text-2: #44423F;
+  --text-3: #6B675F;
+  --line: rgba(43, 40, 35, .12);
+  --line-2: rgba(43, 40, 35, .26);
+
+  /* az egy hangsúly + állapotok */
+  --acc: #ED8008;
+  --on-acc: #2B2823;
+  --acc-halvany: rgba(237, 128, 8, .24);
+  --warn: #FCB05C;
+  --err: #B9112D;
+  --ok: #849115;
+
+  /* mélység */
+  --sh-d: rgba(133, 128, 119, .40);
+  --sh-l: rgba(255, 255, 255, .55);
+  --raise: -1px -1px 2px var(--sh-l), 1px 2px 4px var(--sh-d);
+  --raise-hi: -1px -1px 2px var(--sh-l), 2px 4px 9px var(--sh-d);
+  --sink: inset 1px 1px 2px var(--sh-d), inset -1px -1px 1px var(--sh-l);
+  --papir: 0 1px 1px rgba(43, 40, 35, .14), 1px 3px 8px var(--sh-d);
+  --papir-fent: 0 1px 1px rgba(43, 40, 35, .14), 3px 10px 22px var(--sh-d);
+
+  /* betű */
+  --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* forma, mozgás */
+  --r-xs: 6px;
+  --r-sm: 9.6px;
+  --r-md: 13px;
+  --dur-fast: 120ms;
+  --dur-base: 280ms;
+  --ease: cubic-bezier(0, 0, .2, 1);
+
+  /* Strings: a madzag */
+  --madzag: #B9112D;
+  --madzag-sotet: #8E0D22;
+  --madzag-feny: rgba(255, 255, 255, .30);
+  --madzag-arny: rgba(43, 40, 35, .20);
+  --cerna: #2B2823;
+  --racs: rgba(43, 40, 35, .13);
+
+  /* Strings: a tű és a madzag színei (alap + sötét árnyalat a tűfej árnyékához, a csomóhoz, az ellentmondás vonalához).
+     A piros a fenti --madzag; a többi a meleg krém háttéren is olvasható, és színtévesztőknek is elkülönül (nem a piros–zöld különbségre épül). */
+  --szin-piros: #B9112D;   --szin-piros-sotet: #8E0D22;
+  --szin-narancs: #C4510B; --szin-narancs-sotet: #8A3607;
+  --szin-sarga: #B79400;   --szin-sarga-sotet: #715B00;
+  --szin-zold: #1F7A3E;    --szin-zold-sotet: #14532A;
+  --szin-turkiz: #1796A6;  --szin-turkiz-sotet: #0B6470;
+  --szin-kek: #2F5FC0;     --szin-kek-sotet: #1D3F86;
+  --szin-lila: #8A2F8F;    --szin-lila-sotet: #5E1F63;
+  --szin-szurke: #7A766E;  --szin-szurke-sotet: #4A4741;
+}

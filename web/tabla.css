@@ -1,0 +1,152 @@
+/* tabla.css — SZERKEZET: elrendezés, rétegek, egér-viselkedés. Ami itt van, az a működéshez kell
+   (a kód ezekre a pozíciókra számol) — a kinézet (szín, árnyék, betű) a kinezet.css dolga. */
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+/* a felület nem „szöveges oldal”: kijelölni csak szerkesztett mezőben és beviteli mezőben lehet */
+body { display: flex; flex-direction: column; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+button { font: inherit; color: inherit; }
+
+/* ── fejléc ── */
+.fej { flex: none; position: relative; z-index: 20; display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; min-height: 52px; padding: 8px 16px; }
+.marka { display: flex; align-items: center; gap: 9px; margin-right: 6px; white-space: nowrap; }
+.marka-jel { display: inline-flex; }
+.eszkozok, .fej-jobb, .zoom { display: flex; align-items: center; gap: 8px; }
+.fej-jobb { margin-left: auto; }
+.gomb, .ikon-gomb, .zoom-ertek { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; cursor: pointer; white-space: nowrap; }
+.ikon { flex: none; display: block; }
+[data-ikon] { display: inline-flex; }
+
+/* ── tábla, világ, rétegek ── */
+.tabla { flex: 1; min-height: 0; position: relative; overflow: hidden; outline: none; cursor: default;
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+.tabla.pasztaz { cursor: grabbing; }
+.tabla.tu-mod { cursor: crosshair; }
+.racs { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.vilag { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.reteg { position: absolute; left: 0; top: 0; }
+#csoportok { z-index: 0; }
+#kartyak { z-index: 1; }
+/* keret (csoport): a kártyák ALATT; a belseje nem fog eseményt (ott a tábla pásztázható, új kártya tehető),
+   megfogni a fejlécénél (mozgatás) és a jobb alsó sarkánál (méret) lehet */
+.cs { position: absolute; box-sizing: border-box; pointer-events: none; }
+.cs-fej { position: absolute; left: 10px; bottom: 100%; max-width: calc(100% - 20px); box-sizing: border-box; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; pointer-events: auto; cursor: grab; touch-action: none; }
+.cs-meret { position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; pointer-events: auto; cursor: nwse-resize; touch-action: none; }
+#madzagok { z-index: 2; overflow: visible; pointer-events: none; }
+#tuk { z-index: 3; }
+.ures-uzenet, .sugo { position: absolute; margin: 0; pointer-events: none; }
+.ures-uzenet { left: 50%; top: 46%; transform: translate(-50%, -50%); text-align: center; }
+.sugo { left: 16px; bottom: 12px; max-width: calc(100% - 32px); }
+.tabla:not(.ures) .ures-uzenet { display: none; }
+.tabla.tele .sugo { display: none; }
+.keret { position: absolute; pointer-events: none; z-index: 5; }
+
+/* ── kártya ──
+   A sor (.p) offsetParent-je a kártya (.k) kell legyen: a .k-fej, a .k-pontok és a .k-linkek NEM lehet
+   pozicionált elem. A sor a kártya teljes szélességét kitölti, hogy a kötőpontjai a kártya szélére essenek. */
+.k { position: absolute; min-width: 160px; padding: 13px 0 9px; cursor: grab; touch-action: none; }
+.tabla.huz .k { cursor: grabbing; }
+.k-fej, .k-pontok, .k-linkek { position: static; }
+/* a térközök is szerkezet: a sor 14 px-es széle választja el a pöttyöt és a jelölő gombot a kötőpontok megfogható területétől */
+.k-fej { display: flex; align-items: flex-start; gap: 6px; padding: 0 14px; }
+.k-linkek { padding: 8px 14px 2px; }
+/* a szövegmező akkora, amekkora a szöveg (a jelölés „kiemelő tolla” így csak a szöveg mögé kerül);
+   ami utána jön (lakat, jelölő gomb), az a sor jobb szélére húzódik */
+.k-cim { flex: 0 1 auto; min-width: 0; }
+.k-fej > .k-cim + *, .p > .p-szoveg + * { margin-left: auto; }
+.k-tu { position: absolute; left: 50%; top: 0; width: 13px; height: 13px; border-radius: 50%; transform: translate(-50%, -50%); cursor: crosshair; touch-action: none; z-index: 2; }
+/* a megfogható terület nagyobb a látható tűfejnél / kötőpontnál (az ál-elem a szülőjére adja az egér-eseményt) */
+.k-alja { position: absolute; left: 50%; bottom: 0; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, 50%); cursor: crosshair; touch-action: none; z-index: 2; }
+.k-tu::after, .p-kotes::after, .k-alja::after, .t-fej::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.k-ujjel { position: absolute; left: 10px; top: 0; transform: translateY(-50%); pointer-events: none; white-space: nowrap; }
+.k-meret { position: absolute; top: 6px; bottom: 6px; right: -5px; width: 10px; cursor: ew-resize; touch-action: none; }
+.k-lakat { flex: none; display: inline-flex; }
+
+.p { position: relative; display: flex; align-items: flex-start; gap: 6px; padding: 2.5px 14px; }
+.p[data-szint="1"] { padding-left: 30px; }
+.p[data-szint="2"] { padding-left: 46px; }
+.p[data-szint="3"] { padding-left: 62px; }
+.p-szoveg { flex: 0 1 auto; min-width: 0; }
+.p-potty { flex: none; width: 14px; height: 20px; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
+.p-kotes { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; cursor: crosshair; touch-action: none; z-index: 2; }
+.p-kotes.bal { left: 0; transform: translate(-50%, -50%); }
+.p-kotes.jobb { right: 0; transform: translate(50%, -50%); }
+.jel { flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; cursor: pointer; }
+
+/* szövegmezők: kattintásra szerkeszthetők; szerkesztés közben kijelölhető a szöveg */
+.szov { outline: none; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 1em; }
+.szov:empty::before { content: attr(data-ures); pointer-events: none; }
+.szov[contenteditable] { user-select: text; -webkit-user-select: text; cursor: text; }
+
+/* linkek a kártyán */
+.k-linkek { display: grid; gap: 6px; }
+.l { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer; }
+.l-balo { flex: none; position: relative; display: grid; place-items: center; overflow: hidden; }
+.l-kep { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.l-szoveg { flex: 1; min-width: 0; display: grid; }
+.l-cim, .l-al { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-x { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; cursor: pointer; }
+
+/* ── tű ── a (left, top) pont a tűfej KÖZEPE */
+.t { position: absolute; width: 0; height: 0; touch-action: none; }
+.t-fej { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%, -50%); cursor: crosshair; touch-action: none; }
+.t-cimke { position: absolute; left: 21px; top: 0; transform: translateY(-50%); white-space: nowrap; min-width: 2ch; cursor: grab; }
+.t-cimke[contenteditable] { cursor: text; }
+.t.fo .t-fej { width: 36px; height: 36px; }
+.t.fo .t-cimke { left: 28px; }
+.t.jelzo .t-fej { width: 17px; height: 17px; }
+.t.jelzo .t-cimke { left: 13px; }
+
+/* ── madzag (SVG) ── */
+.m-arny, .m-vonal, .m-feny, .m-gumi { fill: none; pointer-events: none; }
+.m-fogo { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.m-csomo, .m-cimke, .m-uj { pointer-events: none; }
+.m-cimke, .m-uj { text-anchor: middle; }
+.tabla.madzag-huz .m-fogo, .tabla.kihuz .m-fogo { pointer-events: none; }
+/* kártya fölött a madzag nem fog eseményt: a kártya tartalma mindig kattintható (kezeles.js: kartyaFolott) */
+.tabla.kartya-folott .m-fogo { pointer-events: none; }
+.m-jel { display: none; pointer-events: none; }
+.m.j-felteves .m-jel, .m.j-ellentmond .m-jel { display: inline; }
+.m-cimke-szerk { position: absolute; transform: translate(-50%, -50%); width: 150px; z-index: 6; }
+
+/* ── lebegő elemek ── */
+.szellem { position: fixed; z-index: 60; pointer-events: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { position: fixed; z-index: 50; display: grid; min-width: 220px; }
+.menu-tetel { display: flex; align-items: center; gap: 8px; border: 0; text-align: left; cursor: pointer; white-space: nowrap; }
+.menu-ikon { flex: none; width: 16px; display: inline-flex; justify-content: center; }
+.link-ker { position: fixed; z-index: 55; display: flex; gap: 6px; width: 340px; }
+.link-ker input { flex: 1; min-width: 0; }
+.panel { position: fixed; top: 52px; right: 0; bottom: 0; width: 340px; max-width: 100vw; z-index: 30; overflow: auto; }
+.panel-fej { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.panel-cim { margin: 0; }
+.mentes { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.elonezet { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; }
+.elo-doboz { width: min(880px, calc(100vw - 48px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.elo-fej { display: flex; align-items: center; gap: 10px; }
+.elo-cim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elo-keret { aspect-ratio: 16 / 9; min-height: 0; }
+.elo-keret.elo-drive-mappa, .elo-keret.elo-google-doc, .elo-keret.elo-drive-fajl { aspect-ratio: 4 / 3; }
+.elo-keret iframe { display: block; width: 100%; height: 100%; border: 0; }
+.elo-megj { margin: 0; }
+.elo-doboz.elo-keskeny { width: min(560px, calc(100vw - 48px)); }
+.elo-doboz.elo-kepdoboz { width: auto; max-width: calc(100vw - 48px); }
+.elo-kep { min-height: 0; display: grid; place-items: center; overflow: auto; }
+.elo-kep img { display: block; max-width: 100%; max-height: calc(100vh - 150px); }
+.elo-szoveg { min-height: 0; overflow: auto; max-height: calc(100vh - 160px); margin: 0; }
+.elo-szoveg.nyers { white-space: pre-wrap; overflow-wrap: anywhere; }
+.elo-keret.elo-pinterest { aspect-ratio: auto; height: min(640px, calc(100vh - 150px)); }
+.elo-lista { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: auto; max-height: calc(100vh - 170px); }
+.ml-sor { display: flex; align-items: center; gap: 4px; }
+.ml-nyit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; text-align: left; cursor: pointer; }
+.ml-nev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-meret { flex: none; }
+.l.l-kepes { display: block; }
+.l-nagykep { display: block; width: 100%; max-height: 220px; object-fit: cover; pointer-events: none; }
+.l-kepes .l-x { position: absolute; top: 8px; right: 8px; }
+.link-ker.tallozos { width: 440px; }
+.ertesites { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); }
+.csak-olvashato { flex: none; position: relative; z-index: 19; }
+.hiba-lap { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; }

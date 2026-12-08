@@ -1,0 +1,46 @@
+THIRD-PARTY NOTICES — Strings
+
+A Strings saját licence: MIT (LICENSE). A letölthető csomag beépített Python-futtatókörnyezetet tartalmaz
+(python-build-standalone, CPython 3.12), és abban az alábbi harmadik fél komponenseket; mindegyik saját licenc alatt áll,
+a licencszövegek a LICENSES/ mappában vannak (a python-build-standalone kiadás LICENSE.*.txt fájljai).
+The Strings app is MIT-licensed (LICENSE). The download bundles a Python runtime (python-build-standalone, CPython 3.12)
+with the third-party components below; each is under its own licence, the texts are in the LICENSES/ folder.
+
+Komponensek / components (a csomagban mért verziók / versions measured in the bundle):
+  - CPython 3.12 — PSF License (+ lib/python3.12/LICENSE.txt)
+  - OpenSSL 3.5.x — Apache-2.0 (statikusan beépítve a _ssl és _hashlib modulokba)
+  - Tcl/Tk 9.0 (+ itcl, thread) — Tcl/Tk License (libtcl9.0, libtcl9tk9.0)
+  - SQLite 3.54 — public domain
+  - libffi — MIT
+  - zlib 1.2.12 — zlib License
+  - bzip2 — bzip2 License
+  - xz / liblzma — public domain / 0BSD
+  - mpdecimal 4.0 — BSD-2-Clause
+  - expat 2.11 — MIT
+  - libedit (readline-kompatibilis) / ncurses — BSD / MIT-X11
+  - pip és vendored csomagjai — lásd lib/python3.12/site-packages/pip-*.dist-info/licenses
+  - Jost és a többi betű — SIL OFL 1.1 (app/web/betuk/LICENC-OFL.txt)
+
+A pontos licencszöveg-fájlok / the exact licence files:
+  - LICENSE.bdb.txt
+  - LICENSE.bzip2.txt
+  - LICENSE.cpython.txt
+  - LICENSE.expat.txt
+  - LICENSE.libedit.txt
+  - LICENSE.libffi.txt
+  - LICENSE.liblzma.txt
+  - LICENSE.libuuid.txt
+  - LICENSE.libX11.txt
+  - LICENSE.libXau.txt
+  - LICENSE.libxcb.txt
+  - LICENSE.mpdecimal.txt
+  - LICENSE.ncurses.txt
+  - LICENSE.openssl-3.txt
+  - LICENSE.sqlite.txt
+  - LICENSE.tcl.txt
+  - LICENSE.tix.txt
+  - LICENSE.zlib-ng.txt
+  - LICENSE.zlib.txt
+  - LICENSE.zstd.txt
+
+Forrás / source: https://github.com/astral-sh/python-build-standalone (tag 20261201). sha256: MANIFEST.sha256 (a repóban).

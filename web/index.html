@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light">
+<title>Strings</title>
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
+<script src="./tema-elo.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./tabla.css">
+<link rel="stylesheet" href="./kinezet.css">
+<link rel="stylesheet" href="./kereses.css">
+<link rel="stylesheet" href="./temak.css">
+<link rel="stylesheet" href="./beallitasok.css">
+</head>
+<body>
+
+<header class="fej">
+  <div class="marka">
+    <span class="marka-jel" id="logo"></span>
+    <span class="marka-nev">Strings</span>
+    <button class="marka-tabla" id="tabla-cim" type="button" title="Váltás másik táblára · új tábla"></button>
+  </div>
+
+  <div class="eszkozok" role="toolbar" aria-label="Eszközök">
+    <button class="gomb" id="g-kartya" type="button" title="Új kártya (N) — vagy dupla kattintás a táblán"><span data-ikon="plusz"></span><span>Kártya</span></button>
+    <button class="gomb" id="g-tu" type="button" aria-pressed="false" title="Új tű (T): kattints utána a táblára"><span data-ikon="tu"></span><span>Tű</span></button>
+    <button class="gomb" id="g-link" type="button" title="Link csatolása: YouTube, Google Drive, weblap vagy mappa — a kijelölt kártyához, vagy új kártyaként. (Beillesztéssel is megy: ⌘V a táblán.)"><span data-ikon="link"></span><span>Link</span></button>
+    <span class="elv" aria-hidden="true"></span>
+    <button class="ikon-gomb" id="g-vissza" type="button" title="Visszavonás (⌘Z)" aria-label="Visszavonás"><span data-ikon="vissza"></span></button>
+    <button class="ikon-gomb" id="g-ujra" type="button" title="Újra (⇧⌘Z)" aria-label="Újra"><span data-ikon="ujra"></span></button>
+  </div>
+
+  <div class="fej-jobb">
+    <button class="gomb jelolt-szamlalo" id="g-kutatas" type="button" hidden title="Kutatást igénylő elemek — kattintásra végiglépked rajtuk"><span data-ikon="nagyito"></span><span>Kutatás</span><b id="kutatas-db">0</b></button>
+    <button class="gomb" id="g-mentesek" type="button" title="Korábbi mentések visszatöltése"><span data-ikon="ora"></span><span>Mentések</span></button>
+    <button class="gomb" id="g-export" type="button" title="Export JSON Canvas fájlba (Obsidian)"><span data-ikon="kivisz"></span><span>Export</span></button>
+    <span class="elv" aria-hidden="true"></span>
+    <div class="zoom" role="group" aria-label="Nagyítás">
+      <button class="ikon-gomb" id="g-kicsi" type="button" title="Kicsinyítés (⌘−)" aria-label="Kicsinyítés">−</button>
+      <button class="zoom-ertek" id="g-szaz" type="button" title="Vissza 100%-ra (⌘0)">100%</button>
+      <button class="ikon-gomb" id="g-nagy" type="button" title="Nagyítás (⌘+)" aria-label="Nagyítás">+</button>
+      <button class="ikon-gomb" id="g-mind" type="button" title="Minden látszik (⇧1)" aria-label="Minden látszik"><span data-ikon="mind"></span></button>
+    </div>
+    <button class="ikon-gomb" id="g-beall" type="button" title="Beállítások (⌘,)" aria-label="Beállítások"></button>
+    <button class="ikon-gomb" id="g-sugo" type="button" title="Mozdulatok és billentyűk (?)" aria-label="Súgó">?</button>
+    <span class="allapot" id="allapot" data-s="tolt" role="status" aria-live="polite">betöltés</span>
+  </div>
+</header>
+
+<div id="csak-olvashato" class="csak-olvashato" hidden role="alert"></div>
+
+<main id="tabla" class="tabla ures" tabindex="-1" aria-label="Tábla">
+  <div id="vilag" class="vilag">
+    <div id="csoportok" class="reteg"></div>
+    <div id="kartyak" class="reteg"></div>
+    <svg id="madzagok" class="reteg madzagok" width="1" height="1" aria-hidden="true"></svg>
+    <div id="tuk" class="reteg"></div>
+  </div>
+  <p class="ures-uzenet">Dupla kattintás bárhol: új ötlet</p>
+  <p class="sugo">dupla kattintás: új ötlet · tűfejből húzva: madzag · alpont pöttyét kihúzva: gyerek-kártya · görgő: nagyítás</p>
+</main>
+
+<aside id="mentesek-panel" class="panel" hidden aria-label="Mentések"></aside>
+<aside id="sugo-panel" class="panel" hidden aria-label="Súgó"></aside>
+<aside id="beallitasok-panel" class="panel bea-panel" hidden aria-label="Beállítások"></aside>
+<div id="menu" class="menu" hidden role="menu"></div>
+<div id="elonezet" class="elonezet" hidden></div>
+<div id="ertesites" class="ertesites" hidden role="status" aria-live="polite"></div>
+<div id="hiba-lap" class="hiba-lap" hidden role="alert"></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

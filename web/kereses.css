@@ -1,0 +1,50 @@
+/* kereses.css — a keresősáv, a találat-kiemelés és a fókusz mód. Csak a tokens.css tokenjei.
+   SZABÁLY (a kinezet.css alján is ott): a tábla elemein nincs opacity / transform / filter ÁTTŰNÉS vagy animáció —
+   az elhalványítás és a kiemelés azonnal vált. */
+
+/* ── a lebegő sáv és a fókusz-jelző: a tábla felső szélén, a fejléc alatt (a fejléc gombjait nem takarja) ── */
+.kereses-sav, .rs-fokusz-jelzo {
+  position: fixed;
+  top: var(--rs-fent, 62px);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 4px 6px 4px 14px;
+  border-radius: var(--r-gomb, 999px);
+  background: var(--raised);
+  box-shadow: var(--raise-hi);
+  color: var(--text);
+  font: 600 12px/1 var(--font);
+  letter-spacing: .02em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kereses-sav { right: 16px; max-width: calc(100vw - 32px); }
+.rs-fokusz-jelzo { left: 16px; max-width: calc(100vw - 32px); }
+.rs-ikon { display: inline-flex; color: var(--text-2); }
+.rs-mezo { flex: 1 1 auto; width: 210px; min-width: 80px; height: 30px; }
+.rs-mezo:focus-visible { outline: 2px solid var(--acc-vonal, var(--acc)); outline-offset: 0; }
+.rs-szaml { min-width: 48px; text-align: center; font: 600 12px/1 var(--mono); color: var(--text-2); white-space: nowrap; }
+.rs-szaml.nincs { color: var(--err); }
+.kereses-sav.nincs .rs-mezo { box-shadow: var(--sink), inset 0 0 0 1.5px var(--err); }
+.rs-gomb { flex: none; width: 28px; height: 28px; }
+.rs-fokusz-szoveg { max-width: 38ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-fokusz-sugo { color: var(--text-2); font-weight: 500; white-space: nowrap; }
+
+/* ── szöveg-kiemelés: CSS Custom Highlight API (a mezők contenteditable-ek, a DOM-ot nem bontjuk) ── */
+::highlight(rs-talalat) { background-color: var(--acc-halvany); color: inherit; }
+::highlight(rs-aktualis) { background-color: var(--acc); color: var(--on-acc); }
+
+/* a találatot hordozó elem jelölése: mindig (a WebKit nem fest ::highlight-ot), a szöveges mezőkön a kiemelt szavak ettől erősebbek */
+.rs-t { background-color: var(--acc-halvany); box-shadow: 0 0 0 2px var(--acc-halvany); border-radius: 3px; }
+.rs-akt { box-shadow: 0 0 0 2px var(--acc-vonal, var(--acc)); border-radius: 3px; }
+.l.rs-t, .l.rs-akt { border-radius: var(--r-xs); }
+.m.rs-t .m-cimke { stroke: var(--acc-halvany); stroke-width: 7px; }
+.m.rs-akt .m-cimke { stroke: var(--acc); stroke-width: 7px; fill: var(--on-acc); }
+.m.rs-t, .m.rs-akt { background: none; box-shadow: none; }
+
+/* ── fókusz mód: ami nem tartozik az elemhez, elhalványul (azonnali váltás, áttűnés nélkül) ── */
+.rs-halv { opacity: .14; }
+.m.rs-halv { opacity: .1; }
