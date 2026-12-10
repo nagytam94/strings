@@ -254,7 +254,7 @@ class Kezelo(BaseHTTPRequestHandler):
 
     def _mellekhatasos_get(self) -> bool:
         ut = self.path.split("?", 1)[0]
-        return ut == "/api/link" or bool(re.fullmatch(r"/api/tabla/[^/]+/kutatas", ut))
+        return ut in ("/api/link", "/api/frissites") or bool(re.fullmatch(r"/api/tabla/[^/]+/kutatas", ut))
 
     def _hitelesitett(self) -> bool:
         varhato = suti_ertek(self.server.kulcs)

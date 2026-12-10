@@ -2,7 +2,7 @@
 
 [Magyar változat](README.md)
 
-Strings is a local macOS app for connecting thoughts, notes, images and links: you lay the pieces out on an endless board and join whatever belongs together with a red thread. Your board stays on your own machine, in plain files; there is no account and no cloud. Exception: if you use “Research it” (it is on by default and can be switched off in Settings), the card title and its sub-points (at most 600 characters) are sent to Claude through Claude Code. Link previews (e.g. a YouTube title and thumbnail) are fetched from the network.
+Strings is a local macOS app for connecting thoughts, notes, images and links: you lay the pieces out on an endless board and join whatever belongs together with a red thread. Your board stays on your own machine, in plain files; there is no account and no cloud. Exception: if you use “Research it” (it is on by default and can be switched off in Settings), the card title and its sub-points (at most 600 characters) are sent to Claude through Claude Code. Link previews (e.g. a YouTube title and thumbnail) are fetched from the network, and once a day the app checks GitHub for a new version (it only reads the release list; you can switch this off in Settings).
 
 The app is a small local server plus a native window (the server uses only the Python standard library). Optionally, a "Research it" feature uses Claude Code to collect suggestions for the topics on your board.
 
@@ -93,6 +93,10 @@ The "Research it" feature (labelled *Kutasd ki* in the Hungarian interface) gath
 - you being signed in (run `claude` once in a terminal).
 
 It uses **your own Claude subscription** and sends something only when you use it: then the card title and its sub-points (from a sub-point: the card title and that sub-point; at most 600 characters in total) go to Claude through Claude Code; attachments and other cards are not sent. Strings neither asks for nor stores a key. Without Claude Code the button is disabled, with a short note next to it; everything else keeps working. Restart Strings after installing it.
+
+## Updating
+
+From 0.4.4.0 Strings can update itself: **Beállítások (Settings, the gear) → Névjegy (About) → Frissítés keresése (Check for updates)**, and when there is a new version, **Frissítés és újraindítás (Update and restart)**. It downloads the new package, verifies its checksum, quits, replaces itself through the installer (on any failure the old version stays), and restarts; the result is shown at the top of About. Once a day it also checks on its own (a dot appears on the gear when there is a new version); you can switch this off in Settings. If the install location is not writable, or you have a version older than 0.4.4.0, run the one-line installer again. From the command line: `redstring frissites` (check) · `redstring frissites --telepit` (install).
 
 ## Where your data lives
 

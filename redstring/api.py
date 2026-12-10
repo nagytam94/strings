@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from urllib import parse
 
-from . import VERZIO, beallitasok, csatolmany, export, kutatas, linkek, muveletek, tarolo
+from . import VERZIO, beallitasok, csatolmany, export, frissites, kutatas, linkek, muveletek, tarolo
 from .csatolmany import CsatolmanyHiba
 
 MAX_TORZS = 4_000_000
@@ -85,12 +85,14 @@ class Kornyezet:
     (hívható; a szállító indulása óta kiszolgált kérések száma, az `/egeszseg` mezője — alap: mindig 0),
     `.munkas_indit(mappa)` (hívható; a kutatás-munkás indítása egy kérés felvétele után — alap: leválasztott
     `redstring kutat-munkas` folyamat; a tesztben hamis) és `.kutato(tema) -> dict` (a kutató; a `munkas_indit` alapja
-    nem használja — új folyamatban fut —, csak a `szal_munkas_indito`-val összekötve). A két utolsó paraméter
-    KULCSSZAVAS, hogy a meglévő szállítók (a Terminal-modul pozícionális hívása) változatlanul működjenek."""
+    nem használja — új folyamatban fut —, csak a `szal_munkas_indito`-val összekötve) és `.frissito` (a frissítés-kereső,
+    `frissites.Frissito`; alap: a valódi — publikus buildben keres, belső buildben semmit nem csinál). A kulcsszavas
+    paraméterek KULCSSZAVASAK, hogy a meglévő szállítók (a Terminal-modul pozícionális hívása) változatlanul működjenek."""
 
     def __init__(self, mappa: Path, felfedo=None, link_leker=None, keresek=None, *, kutato=None,
-                 munkas_indit=None, elerheto=None, mappa_megnyito=None) -> None:
+                 munkas_indit=None, elerheto=None, mappa_megnyito=None, frissito=None) -> None:
         self.mappa = Path(mappa)
+        self.frissito = frissito or frissites.Frissito()
         self.felfedo = felfedo or alap_felfedo
         self.mappa_megnyito = mappa_megnyito or beallitasok.finder_megnyito     # a Beállítások „Megnyitás a Finderben” gombja: csak a saját adatmappa
         self.link_leker = link_leker
@@ -408,6 +410,43 @@ def _beallitasok_utvonal(korny: Kornyezet, metodus: str, ut: str, torzs: bytes |
     raise ApiHiba(404, "nincs ilyen cím")
 
 
+def _frissites_utvonal(korny: Kornyezet, metodus: str, ut: str, torzs: bytes | None, fejlecek: dict | None) -> tuple:
+    """`GET /frissites` (az állapot; auto bekapcsolva és 24 óránál régebbi keresésnél háttérkeresést indít) · `POST`:
+    `/frissites/keres` (most keres) · `/frissites/auto` {"auto": bool} · `/frissites/letolt` (letöltés + sha256 ellenőrzés a
+    `…/Strings/frissites/<verzió>/` mappába) · `/frissites/nyugta` (a frissítő-napló eredményének nyugtázása).
+    Mindenhol same-origin kell (a GET mellékhatásos: hálózati kérést indíthat); belső buildben az író végpontok 409-et adnak."""
+    _same_origin(fejlecek)
+    f = korny.frissito
+    resz = ut[len("/frissites"):]
+    kut = kutatas.munkas_fut(korny.mappa)         # fut-e „Kutasd ki” munkás (olvasó ellenőrzés, nem hoz létre semmit)
+    if resz == "":
+        _csak(metodus, "GET")
+        return 200, f.allapot(hatter=True, kutatas_fut=kut)
+    if resz not in ("/keres", "/auto", "/letolt", "/nyugta"):
+        raise ApiHiba(404, "nincs ilyen cím")
+    _csak(metodus, "POST")
+    if not f.elerheto():
+        raise ApiHiba(409, "a belső példány a telepit.sh-val frissül")
+    try:
+        if resz == "/keres":
+            return 200, f.keres()
+        if resz == "/letolt":
+            return 200, f.letolt(kutatas_fut=kut)
+        if resz == "/nyugta":
+            f.nyugta()
+            return 200, f.allapot(kutatas_fut=kut)
+        be = _torzs_json(torzs).get("auto")
+        if not isinstance(be, bool):
+            raise ApiHiba(400, "a törzs: {\"auto\": true | false}")
+        f.auto_allit(be)
+        return 200, f.allapot(kutatas_fut=kut)
+    except frissites.FrissitesHiba as hiba:
+        raise ApiHiba(hiba.kod, hiba.uzenet) from None
+    except OSError as exc:
+        sys.stderr.write(f"[redstring] frissítés: {type(exc).__name__}: {str(exc)[:200]}\n")
+        raise ApiHiba(500, "az állapotfájl nem írható") from None
+
+
 def _csatolmany_hiba(hiba: CsatolmanyHiba) -> ApiHiba:
     return ApiHiba(hiba.kod, hiba.uzenet)
 
@@ -559,6 +598,8 @@ def _utvonal(korny: Kornyezet, metodus: str, ut: str, lekerdezes: str, torzs: by
         return 200, valasz
     if ut == "/beallitasok" or ut.startswith("/beallitasok/"):
         return _beallitasok_utvonal(korny, metodus, ut, torzs, fejlecek)
+    if ut == "/frissites" or ut.startswith("/frissites/"):
+        return _frissites_utvonal(korny, metodus, ut, torzs, fejlecek)
     if ut == "/tablak":
         _csak(metodus, "GET")
         return 200, {"tablak": tarolo.lista(korny.mappa)}

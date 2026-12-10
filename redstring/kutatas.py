@@ -371,6 +371,26 @@ def _munkas_el(mappa: Path) -> bool:
         os.close(fd)
 
 
+def munkas_fut(mappa: Path) -> bool:
+    """Fut-e kutatás-munkás — SEMMIT nem hoz létre (a `kutatas/` mappa és a zár hiánya: nem fut). Csak olvasó hívóknak
+    (a frissítés-állapot). Foglalt `.munkas.lock` = él; bármilyen hiba: nem tudjuk → False."""
+    try:
+        fd = os.open(kutatas_mappa(Path(mappa)) / ".munkas.lock", os.O_RDWR | os.O_NOFOLLOW)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError:
+            return False
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
+
+
 def _tablan_van(mappa: Path, tabla_nev: str, kartya_id: str) -> bool:
     try:
         tabla, _ = tarolo.olvas(mappa, tabla_nev)

@@ -87,7 +87,7 @@ if [ "$SZARAZ" = 1 ]; then
   mond "(száraz) letöltés: $(url_a "$FAJL_X86_64")  sha256 $SHA_X86_64"
   mond "(száraz) $EPIT --onallo --universal --port-felhasznalonkent --python <arm64> --python <x86_64> --ki $MUNKA/app"
   mond "(száraz) feltétel: tiszta git-fa · zip előtt: szivargas_ellenor.py a Resources/app tartalmán és a dist/RELEASE-NOTES.md-n"
-  mond "(száraz) codesign --force --deep -s - · codesign --verify --deep --strict · ditto --norsrc --noextattr (LICENSE + THIRD-PARTY-NOTICES.txt + uninstall.sh a gyökérben) → $ZIP · ellenőrzés: 0 ._* / __MACOSX, unzip utáni codesign"
+  mond "(száraz) codesign --force --deep -s - · codesign --verify --deep --strict · minimum-macOS gát (plist = vtool minos, mindkét arch) · bundle: bootstrap.sh · ditto --norsrc --noextattr (LICENSE + THIRD-PARTY-NOTICES.txt + uninstall.sh a gyökérben) → $ZIP · ellenőrzés: 0 ._* / __MACOSX, unzip utáni codesign"
   exit 0
 fi
 
@@ -141,7 +141,7 @@ cat > "$JEGYZET.resz" <<'JEGYZET_VEGE'
 
 ## Magyarul
 
-A Strings egy helyi macOS-alkalmazás gondolatok, jegyzetek, képek és hivatkozások összekötésére: végtelen tábla, piros fonal. A táblád a gépeden marad, nincs fiók és nincs felhő. Kivétel: ha használod a »Kutasd ki«-t (alapból be van kapcsolva, a Beállításokban kikapcsolható), a kártya címe és alpontjai (legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek; a link-előnézetek a hálózatról töltenek.
+A Strings egy helyi macOS-alkalmazás gondolatok, jegyzetek, képek és hivatkozások összekötésére: végtelen tábla, piros fonal. A táblád a gépeden marad, nincs fiók és nincs felhő. Kivétel: ha használod a »Kutasd ki«-t (alapból be van kapcsolva, a Beállításokban kikapcsolható), a kártya címe és alpontjai (legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek; a link-előnézetek a hálózatról töltenek, és az app naponta egyszer megnézi a GitHubon, van-e új verzió (kikapcsolható).
 
 Telepítés (Terminal):
 
@@ -153,7 +153,7 @@ Apple Silicon Macen tesztelt. Intel Mac: elvileg támogatott (universal csomag),
 
 ## English
 
-Strings is a local macOS app for connecting thoughts, notes, images and links on an endless board with a red thread. Your board stays on your machine: no account, no cloud. Exception: if you use "Research it" (it is on by default and can be switched off in Settings), the card title and its sub-points (at most 600 characters) are sent to Claude through Claude Code; link previews are fetched from the network.
+Strings is a local macOS app for connecting thoughts, notes, images and links on an endless board with a red thread. Your board stays on your machine: no account, no cloud. Exception: if you use "Research it" (it is on by default and can be switched off in Settings), the card title and its sub-points (at most 600 characters) are sent to Claude through Claude Code; link previews are fetched from the network, and once a day the app checks GitHub for a new version (can be switched off).
 
 Install (Terminal):
 
@@ -195,9 +195,28 @@ codesign --force --deep -s - "$APP" || hiba "a codesign hibára futott"
 codesign --verify --deep --strict "$APP" || hiba "a codesign --verify --deep --strict hibára futott — a csomag nem adható ki"
 
 # a licencek a bundle-ben (Resources/) és a zip gyökerében is: a hiányuk megállítja a kiadást (fail-closed)
-for f in LICENSE THIRD-PARTY-NOTICES.txt uninstall.sh; do
+for f in LICENSE THIRD-PARTY-NOTICES.txt uninstall.sh bootstrap.sh; do      # a bootstrap.sh az app saját frissítője (Beállítások → Frissítés)
   [ -s "$APP/Contents/Resources/$f" ] || hiba "hiányzik a bundle-ből: Contents/Resources/$f — a csomag nem adható ki (app/licencek/README.md)"
 done
+
+# minimum macOS: az Info.plist LSMinimumSystemVersion és a bináris minos-a (MINDKÉT architektúrán) egyezzen — a LaunchServices a
+# plistből dönt, a dyld a binárisból: az eltérés (0.4.3.8: plist 13.3, bináris 13.0) vagy kizár egy támogatott gépet, vagy elhasal rajta
+min_norm() { printf '%s' "$1" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 }'; }
+PLIST_MIN="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist" 2>/dev/null)" || PLIST_MIN=""
+[ -n "$PLIST_MIN" ] || hiba "az Info.plist-ben nincs LSMinimumSystemVersion — a csomag nem adható ki"
+BIN="$APP/Contents/MacOS/Strings"
+[ -f "$BIN" ] || hiba "nincs bináris: Contents/MacOS/Strings"
+ARCHOK="$(lipo -archs "$BIN" 2>/dev/null)" || ARCHOK=""
+for kell in arm64 x86_64; do
+  case " $ARCHOK " in *" $kell "*) ;; *) hiba "a bináris nem universal (nincs $kell szelet; van: ${ARCHOK:-semmi}) — a csomag nem adható ki" ;; esac
+done
+for a in $ARCHOK; do
+  BIN_MIN="$(vtool -arch "$a" -show-build "$BIN" 2>/dev/null | awk '$1 == "minos" { print $2; exit }')"
+  [ -n "$BIN_MIN" ] || hiba "a bináris minos-a nem olvasható ($a, vtool -show-build) — a csomag nem adható ki"
+  [ "$(min_norm "$BIN_MIN")" = "$(min_norm "$PLIST_MIN")" ] ||
+    hiba "minimum macOS eltérés: az Info.plist LSMinimumSystemVersion=$PLIST_MIN, a bináris minos ($a) = $BIN_MIN — a csomag nem adható ki (egy forrás kell: app/epit.sh MIN_MACOS)"
+done
+mond "minimum macOS: $PLIST_MIN (az Info.plist és a bináris minos-a egyezik: $(printf '%s' "$ARCHOK" | tr ' ' '+'))"
 
 # a zip: AppleDouble (._*) és kiterjesztett attribútumok nélkül; a gyökérben Strings.app + LICENSE + THIRD-PARTY-NOTICES.txt + uninstall.sh
 mkdir -p "$DIST"; rm -f "$ZIP"

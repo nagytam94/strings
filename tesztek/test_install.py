@@ -413,3 +413,26 @@ def test_uninstall_a_bundlebol_futtatva_is_vegigmegy(kornyezet):
     shutil.copy(repo / "uninstall.sh", belso)
     p = subprocess.run(["bash", str(belso)], capture_output=True, text=True, env=env, timeout=60)
     assert p.returncode == 0 and not app.exists() and "törölve" in p.stdout and "az adatod érintetlen" in p.stdout, p.stdout + p.stderr
+
+
+def test_uninstall_a_frissites_maradekat_is_leveszi(kornyezet):
+    """A frissítő letöltött csomagja (frissites/) és állapota (frissites.json) az app állapota — leveszi; szimlinket nem követ."""
+    repo, home, env = kornyezet
+    assert futtat(repo, env, "--parancs").returncode == 0
+    allapot = home / "Library" / "Application Support" / "Strings"
+    (allapot / "frissites" / "9.9.9.9").mkdir(parents=True, exist_ok=True)
+    (allapot / "frissites" / "9.9.9.9" / "Strings-9.9.9.9-macos.zip").write_bytes(b"x" * 10)
+    (allapot / "frissites" / "naplo.txt").write_text("=== napló ===\n")
+    (allapot / "frissites.json").write_text('{"auto": true}\n')
+    p = futtat(repo, env, "--szaraz", szkript="uninstall.sh")
+    assert p.returncode == 0 and (allapot / "frissites").is_dir() and (allapot / "frissites.json").exists()
+    p = futtat(repo, env, szkript="uninstall.sh")
+    assert p.returncode == 0, p.stderr
+    assert not (allapot / "frissites").exists() and not (allapot / "frissites.json").exists()
+    # szimlinkelt frissites/ mappa: a link célja érintetlen marad
+    cel = home / "idegen-mappa"
+    cel.mkdir()
+    (cel / "x.txt").write_text("x")
+    allapot.mkdir(parents=True, exist_ok=True)
+    (allapot / "frissites").symlink_to(cel)
+    assert futtat(repo, env, szkript="uninstall.sh").returncode == 0 and (cel / "x.txt").read_text() == "x"

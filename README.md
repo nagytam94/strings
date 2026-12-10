@@ -2,7 +2,7 @@
 
 [English version](README.en.md)
 
-A Strings egy helyi macOS-alkalmazás gondolatok, jegyzetek, képek és hivatkozások összekötésére: egy végtelen táblán rakod ki a darabokat, és piros fonallal kötöd össze, ami összetartozik. A táblád a gépeden marad, egyszerű fájlokban; nincs fiók, nincs felhő. Kivétel: ha használod a »Kutasd ki«-t (alapból be van kapcsolva, a Beállításokban kikapcsolható), a kártya címe és alpontjai (legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek. A link-előnézetek (pl. YouTube-cím és bélyegkép) a hálózatról töltődnek.
+A Strings egy helyi macOS-alkalmazás gondolatok, jegyzetek, képek és hivatkozások összekötésére: egy végtelen táblán rakod ki a darabokat, és piros fonallal kötöd össze, ami összetartozik. A táblád a gépeden marad, egyszerű fájlokban; nincs fiók, nincs felhő. Kivétel: ha használod a »Kutasd ki«-t (alapból be van kapcsolva, a Beállításokban kikapcsolható), a kártya címe és alpontjai (legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek. A link-előnézetek (pl. YouTube-cím és bélyegkép) a hálózatról töltődnek, és az app naponta egyszer megnézi a GitHubon, van-e új verzió (csak a kiadáslistát kérdezi le; a Beállításokban kikapcsolható).
 
 Az app egy kis helyi szerverre és egy natív ablakra épül (a szerver csak a Python alapkönyvtárát használja). Opcionálisan egy „Kutasd ki” funkció a Claude Code segítségével javaslatokat gyűjt a táblád témáihoz.
 
@@ -91,6 +91,10 @@ A „Kutasd ki” funkció a témáidhoz forrásokat és ötleteket gyűjt, és 
 - bejelentkezve (egyszer futtasd a `claude` parancsot a terminálban).
 
 A funkció a **saját Claude-előfizetésedet** használja, és csak akkor küld bármit, ha használod: ilyenkor a kártya címe és alpontjai (alpontból indítva a kártya címe és az az alpont; összesen legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek; a csatolmányok és a többi kártya nem. a Strings nem kér és nem tárol hozzá kulcsot. Claude Code nélkül a gomb tiltott, mellette a teendő áll; minden más funkció működik. A telepítés után indítsd újra a Stringset.
+
+## Frissítés
+
+A 0.4.4.0-tól a Strings az appon belül frissíthető: **Beállítások (fogaskerék) → Névjegy → Frissítés keresése**, új verziónál **Frissítés és újraindítás**. Letölti az új csomagot, ellenőrzi az ellenőrző összegét, kilép, a telepítővel lecseréli magát (hibánál a régi marad), és újraindul; az eredményt a Névjegy tetején látod. Naponta egyszer magától is megnézi, van-e új verzió (ilyenkor pötty jelenik meg a fogaskeréken); ez a Beállításokban kikapcsolható. Ha a telepítés helye nem írható, vagy a 0.4.4.0-nál régebbi verziód van, futtasd újra az egysoros telepítőt. Parancssorból: `redstring frissites` (keresés) · `redstring frissites --telepit`.
 
 ## Adatok helye
 

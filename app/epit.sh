@@ -54,6 +54,10 @@ SDK="$(xcrun --sdk macosx --show-sdk-path)"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/redstring-epit.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
+# A minimum macOS EGY helyen: ez megy a fordítási célba (-target) ÉS az Info.plist LSMinimumSystemVersion-jébe (Info.plist.minta: @MIN_MACOS@);
+# a build-release.sh a kész bundle plistjét a bináris `vtool -show-build` minos-ával veti össze, és eltérésnél megáll.
+MIN_MACOS="13.0"
+
 VERZIO="0.0.0.1"
 if [ -f "$REPO/VERSION" ]; then
   V="$(tr -d '[:space:]' < "$REPO/VERSION")"
@@ -64,7 +68,7 @@ echo "epit: verzió $VERZIO · repó $REPO · kimenet $KI"
 # 1. Az app lefordítása
 echo "epit: swiftc (RedString.swift)"
 forditas() {   # forditas <arch> <kimenet>
-  "$SWIFTC" -O -sdk "$SDK" -target "$1-apple-macos13.0" -framework Cocoa -framework WebKit \
+  "$SWIFTC" -O -sdk "$SDK" -target "$1-apple-macos$MIN_MACOS" -framework Cocoa -framework WebKit \
     "$SZKRIPT_MAPPA/RedString.swift" -o "$2" || { echo "epit: a fordítás hibára futott ($1)" >&2; exit 70; }
 }
 if [ "$UNIVERSAL" = 1 ]; then
@@ -95,7 +99,7 @@ APP_TMP="$TMP/Strings.app"
 mkdir -p "$APP_TMP/Contents/MacOS" "$APP_TMP/Contents/Resources"
 cp "$TMP/RedString" "$APP_TMP/Contents/MacOS/Strings"
 chmod 755 "$APP_TMP/Contents/MacOS/Strings"
-sed -e "s/@VERZIO@/$VERZIO/g" -e "s|@AZONOSITO@|$AZONOSITO|g" "$SZKRIPT_MAPPA/Info.plist.minta" > "$APP_TMP/Contents/Info.plist"
+sed -e "s/@VERZIO@/$VERZIO/g" -e "s|@AZONOSITO@|$AZONOSITO|g" -e "s/@MIN_MACOS@/$MIN_MACOS/g" "$SZKRIPT_MAPPA/Info.plist.minta" > "$APP_TMP/Contents/Info.plist"
 plutil -lint "$APP_TMP/Contents/Info.plist" >/dev/null || { echo "epit: az Info.plist hibás" >&2; exit 70; }
 cp "$TMP/RedString.icns" "$APP_TMP/Contents/Resources/RedString.icns"
 RES="$APP_TMP/Contents/Resources"
@@ -142,6 +146,8 @@ if [ "$ONALLO" = 1 ] || [ ${#PYTHONOK[@]} -gt 0 ]; then
   cp "$LIC" "$RES/LICENSE"
   # az eltávolító is a bundle-ben (a bootstrap-pel telepítőnek nincs klónja): <Strings.app>/Contents/Resources/uninstall.sh
   for u in "$REPO/uninstall.sh" "$REPO/kiadas/publikus/uninstall.sh"; do [ -f "$u" ] && { cp "$u" "$RES/uninstall.sh"; chmod 755 "$RES/uninstall.sh"; break; }; done
+  # a frissítő is a bundle-ben: <Strings.app>/Contents/Resources/bootstrap.sh (a Swift-híd `--helyi` móddal futtatja; a build-release ellenőrzi a meglétét)
+  for b in "$REPO/bootstrap.sh" "$REPO/kiadas/publikus/bootstrap.sh"; do [ -f "$b" ] && { cp "$b" "$RES/bootstrap.sh"; chmod 755 "$RES/bootstrap.sh"; break; }; done
 fi
 if [ ${#PYTHONOK[@]} -gt 0 ]; then
   LICDIR="$SZKRIPT_MAPPA/licencek"

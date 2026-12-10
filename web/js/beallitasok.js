@@ -1,10 +1,12 @@
-// beallitasok.js — a Beállítások-panel (fogaskerék-gomb és ⌘,): kinézet, Claude (Kutasd ki), AI-hozzáférés, adatmappa, névjegy.
-// A szerver végpontjai: GET/POST `beallitasok`, POST `beallitasok/kutatas-ellenorzes | parancs | mappa-megnyit | mappa-csere | mappa-alap`.
+// beallitasok.js — a Beállítások-panel (fogaskerék-gomb és ⌘,): kinézet, Claude (Kutasd ki), AI-hozzáférés, adatmappa, névjegy + frissítés.
+// A szerver végpontjai: GET/POST `beallitasok`, POST `beallitasok/kutatas-ellenorzes | parancs | mappa-megnyit | mappa-csere | mappa-alap`;
+// GET `frissites` (induláskor egyszer), POST `frissites/keres | auto | letolt | nyugta`; a cserét a Swift-híd `frissites` tette végzi.
 // Felhasználói / szerver-szöveg CSAK szövegcsomópontként kerül a DOM-ba (a `h` építő), innerHTML nincs.
 
 import { h, ikon, $ } from './dom.js';
 import { keres } from './api.js';
 import { KINEZETEK, MODOK, alkalmaz, mentettBetolt, mentettIr, mostani, modFeloldas, rendszerFigyel } from './temak.js';
+import { frissitesNezet, fogaskerekFelirat, idoSzoveg, pottyKell, FRISSITES_ELMARAD_SZOVEG } from './frissites.js';
 
 const GITHUB = 'https://github.com/nagytam94/strings';
 const hid = () => (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.redstring) || null;
@@ -22,6 +24,17 @@ const S = {
   figyelDb: 0,
   figyelOra: null,
 };
+
+const F = {
+  adat: null,          // a szerver frissítés-képe (GET frissites); null: még nincs / régi szerver
+  foglalt: '',         // 'keres' | 'letolt' | 'csere' | 'auto' | 'nyugta' — épp futó művelet (gombtiltás)
+  uzenet: '',          // a Frissítés sor hibája (letöltés / csere nem sikerült)
+  masolva: false,      // a „Másolás” gomb visszajelzése
+  figyelDb: 0,
+  figyelOra: null,
+};
+const FRISS_FIGYEL_MS = 2500;
+const FRISS_FIGYEL_MAX = 8;
 
 const panel = () => $('#beallitasok-panel');
 const nyitva = () => { const p = panel(); return !!p && !p.hidden; };
@@ -258,15 +271,172 @@ function adatResz() {
     h('div', { class: 'bea-gombok' }, ujra, fm, csere, alap));
 }
 
+// ── frissítés ─────────────────────────────────────────────────────────────
+
+/** A fogaskerék-gomb jelzése (pötty + aria-label): csak ha van újabb verzió és ez a publikus build. */
+function pottyFrissit() {
+  const g = $('#g-beall');
+  if (!g) return;
+  const fel = fogaskerekFelirat(F.adat);
+  g.setAttribute('aria-label', fel.aria);
+  g.setAttribute('title', fel.title);
+  let potty = g.querySelector('.beall-potty');
+  if (pottyKell(F.adat)) {
+    if (!potty) { potty = h('span', { class: 'beall-potty', 'aria-hidden': 'true' }); g.append(potty); }
+  } else if (potty) potty.remove();
+}
+
+function frissitesAlkalmaz(adat) {
+  if (adat && typeof adat === 'object' && 'elerheto' in adat) F.adat = adat;
+  pottyFrissit();
+  if (nyitva()) rajzol();
+}
+
+/** Induláskor egyszer (a beallitasokInit hívja). A szerver ilyenkor — ha az auto be van kapcsolva és az utolsó keresés > 24 órás — a háttérben
+ *  keres; amíg az fut, néhányszor újrakérdezünk (a pötty a válasz után jelenik meg). */
+async function frissitesBetolt() {
+  const v = await keres('frissites', { idokorlat: 10000 });
+  if (!v.ok || !v.adat) return;          // régi szerver (404) / hiba: a Frissítés sor rejtve marad, a panel többi része él
+  frissitesAlkalmaz(v.adat);
+  clearTimeout(F.figyelOra);
+  if (v.adat.keres_folyamatban && F.figyelDb < FRISS_FIGYEL_MAX) {
+    F.figyelDb += 1;
+    F.figyelOra = setTimeout(frissitesBetolt, FRISS_FIGYEL_MS);
+  }
+}
+
+/** Csendes újraolvasás (nincs figyelés-újrapróba): a nyitott panel képe a szerver mostani állapotát mutassa. */
+async function frissitesFrissit() {
+  const v = await keres('frissites', { idokorlat: 10000 });
+  if (v.ok && v.adat) frissitesAlkalmaz(v.adat);
+}
+
+async function frissitesKeres() {
+  F.foglalt = 'keres'; F.uzenet = ''; rajzol();
+  const v = await keres('frissites/keres', { method: 'POST', body: {}, idokorlat: 30000 });
+  F.foglalt = '';
+  if (v.ok && v.adat) frissitesAlkalmaz(v.adat);
+  else { F.uzenet = hibaSzoveg(v, 'A keresés nem sikerült.'); rajzol(); }
+}
+
+async function frissitesAuto(be) {
+  F.foglalt = 'auto'; rajzol();
+  const v = await keres('frissites/auto', { method: 'POST', body: { auto: be }, idokorlat: 10000 });
+  F.foglalt = '';
+  if (v.ok && v.adat) frissitesAlkalmaz(v.adat);
+  else { F.uzenet = hibaSzoveg(v, 'A beállítás nem mentődött.'); rajzol(); }
+}
+
+async function frissitesNyugta() {
+  F.foglalt = 'nyugta'; rajzol();
+  const v = await keres('frissites/nyugta', { method: 'POST', body: {}, idokorlat: 10000 });
+  F.foglalt = '';
+  if (v.ok && v.adat) frissitesAlkalmaz(v.adat); else rajzol();
+}
+
+/** „Frissítés és újraindítás”: előbb a szerver letölti és sha256-tal ellenőrzi a csomagot, aztán a híd `frissites` tette cseréli az appot
+ *  (a híd a verziót kapja, az utat maga építi; az app kilép, a csere után újraindul). */
+async function frissitesIndit() {
+  const mezo = hid();
+  const nezet = frissitesNezet(F.adat, !!mezo);
+  if (!mezo || !nezet || !nezet.frissitGomb || F.foglalt || nezet.kutatasFut) return;
+  F.foglalt = 'letolt'; F.uzenet = ''; rajzol();
+  const v = await keres('frissites/letolt', { method: 'POST', body: {}, idokorlat: 960000 });
+  if (!v.ok || !v.adat || v.adat.kesz !== true || typeof v.adat.verzio !== 'string') {
+    F.foglalt = ''; F.uzenet = hibaSzoveg(v, 'A letöltés nem sikerült.'); rajzol(); return;
+  }
+  F.foglalt = 'csere'; rajzol();
+  try {
+    await mezo.postMessage({ tett: 'frissites', verzio: v.adat.verzio });   // igen → az app kilép, a bootstrap cserél és újraindít
+  } catch (e) {
+    F.foglalt = ''; F.uzenet = (e && e.message) || (typeof e === 'string' && e) || 'A frissítés nem indult el.'; rajzol();
+  }
+}
+
+/** A Swift hívja (`window.redstring.frissitesMegszakadt()`): a frissítés miatti kilépés elmaradt → a gomb újra él, egy sor jelzi. */
+function frissitesMegszakadt() {
+  F.foglalt = '';
+  F.uzenet = FRISSITES_ELMARAD_SZOVEG;
+  if (nyitva()) rajzol();
+}
+
+async function masolas(szoveg, kodEl) {
+  let sikerult = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(szoveg); sikerult = true; }
+  } catch { sikerult = false; }
+  if (!sikerult && kodEl) {                      // tartalék: kijelölés + másolás parancs
+    try {
+      const tart = document.createRange(); tart.selectNodeContents(kodEl);
+      const kij = window.getSelection(); kij.removeAllRanges(); kij.addRange(tart);
+      sikerult = document.execCommand('copy');
+    } catch { sikerult = false; }
+  }
+  F.masolva = sikerult;
+  rajzol();
+  if (sikerult) setTimeout(() => { F.masolva = false; if (nyitva()) rajzol(); }, 1800);
+}
+
+/** A Névjegy „Frissítés” blokkja: [az utolsó frissítés eredménye (nyugtázható)] és a sor + gombok + kapcsoló. Rejtve: üres lista. */
+function frissitesResz() {
+  const n = frissitesNezet(F.adat, !!hid());
+  if (!n) return { eredmeny: null, sorok: [] };
+  let eredmeny = null;
+  if (n.eredmeny) {
+    const rendben = h('button', { class: 'gomb', type: 'button', disabled: F.foglalt ? true : null, 'data-f': 'friss-nyugta' }, 'Rendben');
+    rendben.addEventListener('click', frissitesNyugta);
+    eredmeny = h('div', { class: n.eredmeny.ok ? 'bea-figyelem' : 'bea-hiba', role: n.eredmeny.ok ? 'status' : 'alert', 'data-f': 'friss-eredmeny' },
+      h('p', {}, n.eredmeny.ok ? `A frissítés sikerült: ${n.eredmeny.szoveg}` : `A frissítés nem sikerült, a régi verzió maradt: ${n.eredmeny.szoveg}`),
+      h('div', { class: 'bea-gombok' }, rendben));
+  }
+  const sorok = [];
+  const allapot = F.foglalt === 'keres' ? jelzes('Keresés…', 'var') : jelzes(n.allapot.szoveg, n.allapot.fajta);
+  const jegyzet = n.uj && n.jegyzetUrl
+    ? h('a', { href: n.jegyzetUrl, target: '_blank', rel: 'noopener noreferrer', class: 'bea-link' }, 'Kiadási jegyzet') : null;
+  sorok.push(h('p', { class: 'bea-sor', 'data-f': 'friss-sor' }, h('b', {}, 'Frissítés'), h('span', {}, `mostani: ${n.verzio}`), allapot, jegyzet));
+  const keresGomb = h('button', { class: 'gomb', type: 'button', disabled: F.foglalt ? true : null, 'data-f': 'friss-keres' }, F.foglalt === 'keres' ? 'Keresés…' : 'Frissítés keresése');
+  keresGomb.addEventListener('click', frissitesKeres);
+  const gombok = [keresGomb];
+  if (n.frissitGomb) {
+    const felirat = F.foglalt === 'letolt' ? 'Letöltés…' : F.foglalt === 'csere' ? 'Újraindítás…' : 'Frissítés és újraindítás';
+    const f = h('button', { class: 'gomb elso', type: 'button', disabled: F.foglalt || n.kutatasFut ? true : null, 'data-f': 'friss-indit',
+      title: n.kutatasFut ? n.kutatasFutSzoveg : null }, felirat);
+    f.addEventListener('click', frissitesIndit);
+    gombok.push(f);
+  }
+  sorok.push(h('div', { class: 'bea-gombok' }, ...gombok));
+  if (n.frissitGomb && n.kutatasFut) sorok.push(h('p', { class: 'bea-sugo', 'data-f': 'friss-kutatas-fut' }, n.kutatasFutSzoveg));
+  if (n.hiba && !F.uzenet) sorok.push(h('p', { class: 'bea-sugo', 'data-s': 'hiba' }, `A legutóbbi keresés nem sikerült: ${n.hiba}`));
+  if (F.uzenet) sorok.push(h('p', { class: 'bea-hiba', role: 'alert' }, F.uzenet));
+  if (n.parancsKell) {
+    const kod = h('code', { class: 'bea-ut', 'data-f': 'friss-parancs' }, n.parancs);
+    const mas = h('button', { class: 'gomb', type: 'button', 'data-f': 'friss-masol' }, F.masolva ? 'Másolva' : 'Másolás');
+    mas.addEventListener('click', () => masolas(n.parancs, kod));
+    sorok.push(h('div', { class: 'bea-doboz' },
+      h('p', {}, n.parancsOka === 'nincs-hid'
+        ? 'Lépj ki a Stringsből, és futtasd a terminálban:'
+        : 'A telepítési hely nem írható, ezért az app nem tudja magát lecserélni. Lépj ki a Stringsből, és futtasd a terminálban:'),
+      h('p', {}, kod), h('div', { class: 'bea-gombok' }, mas)));
+  }
+  sorok.push(kapcsolo('Frissítések automatikus keresése', 'naponta egyszer, csak a GitHub kiadáslistáját kérdezi le', n.auto, F.foglalt === 'auto',
+    () => frissitesAuto(!n.auto), 'friss-auto'));
+  const ido = idoSzoveg(n.utolsoKereses);
+  if (ido) sorok.push(h('p', { class: 'bea-sugo' }, `Utolsó keresés: ${ido}`));
+  return { eredmeny, sorok };
+}
+
 // ── névjegy ───────────────────────────────────────────────────────────────
 
 function nevjegyResz() {
   const verzio = S.adat && S.adat.verzio ? S.adat.verzio : '';
   const link = h('a', { href: GITHUB, target: '_blank', rel: 'noopener noreferrer', class: 'bea-link' }, GITHUB);
+  const friss = frissitesResz();
   return h('section', { class: 'bea-resz' },
     h('h3', { class: 'bea-cim' }, 'Névjegy'),
+    friss.eredmeny,
     h('p', { class: 'bea-sor' }, h('b', {}, 'Strings'), verzio ? h('span', {}, verzio) : null, h('span', {}, `port ${window.location.port || '—'}`), h('span', {}, 'MIT licenc')),
     h('p', { class: 'bea-sor' }, link),
+    ...friss.sorok,
     h('p', { class: 'bea-sugo' }, 'A táblád a gépeden marad. Kivétel: ha használod a »Kutasd ki«-t (alapból be van kapcsolva, a Beállításokban kikapcsolható), a kártya címe és alpontjai (legfeljebb 600 karakter) a Claude Code-on át a Claude-hoz kerülnek.'));
 }
 
@@ -299,6 +469,7 @@ export function beallitasokValt(nyit = !nyitva()) {
   const zar = p.querySelector('[data-f="zar"]');
   if (zar) zar.focus({ preventScroll: true });
   betolt();
+  if (F.adat) frissitesFrissit();   // a panel megnyitásakor az állapot (pl. fut-e Kutasd ki) friss legyen
 }
 
 /** A fejléc fogaskerék-gombja, ⌘, és Esc; a Swift app menüje a `window.redstring.beallitasokNyit()`-et hívja. */
@@ -308,8 +479,10 @@ export function beallitasokInit() {
     g.append(ikon('fogaskerek', 15));
     g.addEventListener('click', () => beallitasokValt());
   }
+  frissitesBetolt();   // a felület betöltésekor egyszer: a pötty és (auto bekapcsolva, 24 óránál régebbi keresés esetén) a háttérkeresés
   window.redstring = window.redstring || {};
   window.redstring.beallitasokNyit = () => beallitasokValt(true);
+  window.redstring.frissitesMegszakadt = frissitesMegszakadt;
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); beallitasokValt(true); return; }
     if (e.key === 'Escape' && nyitva()) { e.preventDefault(); beallitasokValt(false); }

@@ -9,12 +9,13 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import unicodedata
 from pathlib import Path
 
-from . import VERZIO, export, kutatas, muveletek, szerver, tarolo
+from . import VERZIO, export, frissites, kutatas, muveletek, szerver, tarolo
 
 
 SZOVEG_BEMENET_MAX = 256 * 1024          # a `--szoveg -` bemenet felső határa (a hosszhatárok ettől függetlenül érvényesek)
@@ -410,6 +411,74 @@ def _skill_telepit() -> None:
     sys.stdout.write(f"skill: {cel}\n")
 
 
+def strings_fut(app: Path, ps_kimenet: str | None = None) -> bool:
+    """Fut-e a `Strings.app` (a megadott telepítésből)? A `ps` minden `…/Strings.app/Contents/MacOS/Strings` végű útját a cél futtatható
+    fájljával vetjük össze (eszköz + inode: más írásmód / szimlink is ugyanaz) — SZÖVEGET nem hasonlítunk. A `ps_kimenet` a tesztnek."""
+    exe = Path(app) / "Contents" / "MacOS" / "Strings"
+    try:
+        cel = os.stat(exe)
+    except OSError:
+        return False                                  # nincs futtatható fájl: nincs mi fusson
+    if ps_kimenet is None:
+        try:
+            ps_kimenet = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=15,
+                                        stdin=subprocess.DEVNULL).stdout
+        except (OSError, subprocess.SubprocessError):
+            return True                               # nem eldönthető → biztonságból „fut” (a bootstrap kapuja is fail-closed)
+    for sor in ps_kimenet.splitlines():
+        ut = sor.strip()
+        if ut.startswith("/") and ut.lower().endswith("/strings.app/contents/macos/strings"):
+            try:
+                if os.path.samestat(os.stat(ut), cel):
+                    return True
+            except OSError:
+                return True                           # a futó folyamat útja nem vizsgálható: nem eldönthető → „fut”
+    return False
+
+
+def _frissites(args: argparse.Namespace) -> int:
+    """`redstring frissites [--telepit]` — a legfrissebb kiadás keresése (a GitHub SHA256SUMS-ából); `--telepit`: letöltés + sha256,
+    és ha a Strings nem fut, a bundle-beli bootstrap.sh-val (`--helyi`) a csere. Belső példányban semmi nem történik."""
+    f = frissites.Frissito()
+    if not f.elerheto():
+        sys.stdout.write("a belső példány a telepit.sh-val frissül (ez a parancs csak a kiadott Strings.app-ban működik)\n")
+        return 0
+    try:
+        a = f.keres()
+        sys.stdout.write(f"mostani verzió: {a['verzio']}\n")
+        if a["hiba"] or not a["legfrissebb"]:
+            return _hiba(a["hiba"] or "a legfrissebb verzió nem állapítható meg")
+        sys.stdout.write(f"legfrissebb:    {a['legfrissebb']}\n")
+        if not a["uj"]:
+            sys.stdout.write("naprakész.\n")
+            return 0
+        if not args.telepit:
+            sys.stdout.write(f"Van újabb verzió. Frissítés: lépj ki a Stringsből, és futtasd: redstring frissites --telepit\n"
+                             f"(kiadási jegyzet: {a['jegyzet_url']})\n")
+            return 0
+        sys.stdout.write("letöltés és ellenőrzés…\n")
+        mappa = f.letoltes_mappa() / f.letolt()["verzio"]
+    except frissites.FrissitesHiba as exc:
+        return _hiba(exc.uzenet)
+    sys.stdout.write(f"letöltve, az ellenőrző összeg egyezik: {mappa}\n")
+    app = frissites.cel_app()
+    bundle = frissites.futo_bundle()
+    bootstrap = (bundle / "Contents" / "Resources" / "bootstrap.sh") if bundle is not None else None
+    if app is None or bootstrap is None or not bootstrap.is_file():
+        return _hiba("a telepített Strings.app nem található ebből a példányból, ezért nem tudom lecserélni; futtasd az egysoros "
+                     f"telepítőt: {frissites.PARANCS}")
+    if strings_fut(app):
+        sys.stdout.write("A Strings fut — lépj ki belőle (⌘Q), aztán futtasd újra: redstring frissites --telepit\n"
+                         "(a letöltés megvan és ellenőrzött, a csere a következő futásnál történik)\n")
+        return 1
+    sys.stdout.flush()
+    rc = subprocess.run(["/bin/bash", str(bootstrap), "--helyi", str(mappa), "--cel", str(app.parent), "--nem-indit"],
+                        stdin=subprocess.DEVNULL).returncode
+    if rc == 0:
+        sys.stdout.write("kész. Indítsd el a Stringset.\n")
+    return rc
+
+
 def _szerver(args: argparse.Namespace) -> int:
     # a mappát (és a „következő” mappa érvényesítését) a szerver maga oldja fel, a port lefoglalása UTÁN
     argv = ["--port", str(args.port)] + (["--mappa", str(_mappa(args))] if args.mappa else [])
@@ -507,6 +576,10 @@ def _parser() -> argparse.ArgumentParser:
 
     p = alparancs("parancs-telepites", _parancs_telepites, "a `redstring` parancs bekötése (szimlink a PATH-os mappába)")
     p.add_argument("--cel", default="~/.local/bin", metavar="MAPPA", help="a link mappája (alap: ~/.local/bin)")
+
+    p = alparancs("frissites", _frissites, "frissítés keresése a GitHub-kiadásban (a kiadott Strings.app-ban); --telepit: letöltés, ellenőrzés, csere")
+    p.add_argument("--telepit", action="store_true", help="a legfrissebb verzió letöltése + sha256-ellenőrzése, és ha a Strings nem fut, a csere "
+                   "(a bundle-beli bootstrap.sh --helyi); ha fut, kiírja, hogy lépj ki belőle")
 
     p = alparancs("szerver", _szerver, "a HTTP-szerver előtérben")
     p.add_argument("--port", type=int, default=szerver.ALAP_PORT, help=f"port (alap: {szerver.ALAP_PORT})")

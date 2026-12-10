@@ -1,7 +1,7 @@
 #!/bin/bash
 # uninstall.sh — a Strings app, a `redstring` parancs-link és a Strings saját Claude-skillje eltávolítása. A felhasználó ADATÁT
 # (~/RedString) alapból NEM törli. Leveszi az app saját állapotát is: a hitelesítő kulcsot és a választott adatmappa jelölőjét
-# (~/Library/Application Support/Strings/kulcs, mappa.json).
+# és a frissítő maradékát (~/Library/Application Support/Strings/kulcs, mappa.json, frissites.json, frissites/).
 #
 #   ./uninstall.sh                  a feljegyzett (telepites.json), a ~/Applications és a /Applications alatti Strings.app
 #   ./uninstall.sh --cel <mappa>    az ott lévő Strings.app is (ha a telepítés `--cel`-lel ment)
@@ -128,6 +128,11 @@ main() {
       mond "kihagyom: $f (nem közönséges fájl)"
     fi
   done
+  # a frissítő maradéka (letöltött csomag + napló, és a keresés állapota) szintén az app állapota; szimlinket nem követ
+  if [ -f "$tmp_mappa/frissites.json" ] && [ ! -L "$tmp_mappa/frissites.json" ]; then torol "$tmp_mappa/frissites.json"
+  elif [ -L "$tmp_mappa/frissites.json" ]; then mond "kihagyom: $tmp_mappa/frissites.json (nem közönséges fájl)"; fi
+  if [ -d "$tmp_mappa/frissites" ] && [ ! -L "$tmp_mappa/frissites" ]; then torol "$tmp_mappa/frissites"
+  elif [ -L "$tmp_mappa/frissites" ]; then mond "kihagyom: $tmp_mappa/frissites (szimlink)"; fi
   [ "$SZARAZ" = 1 ] || rmdir "$tmp_mappa" 2>/dev/null || true      # csak ha üres
 }
 

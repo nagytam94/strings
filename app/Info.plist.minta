@@ -19,7 +19,7 @@
 	<key>CFBundleVersion</key>
 	<string>@VERZIO@</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.3</string>
+	<string>@MIN_MACOS@</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>

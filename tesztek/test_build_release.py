@@ -37,13 +37,18 @@ A="$KI/Strings.app/Contents"
 mkdir -p "$A/MacOS" "$A/Resources/app/bin"
 printf 'rendben\n' > "$A/Resources/app/bin/x"
 [ -n "${HAMIS_NINCS_LICENC:-}" ] || { printf 'MIT\n' > "$A/Resources/LICENSE"; printf 'jegyzek\n' > "$A/Resources/THIRD-PARTY-NOTICES.txt"; printf '#!/bin/sh\n' > "$A/Resources/uninstall.sh"; chmod 755 "$A/Resources/uninstall.sh"; }
+[ -n "${HAMIS_NINCS_BOOTSTRAP:-}" ] || { cp "$(dirname "$0")/../bootstrap.sh" "$A/Resources/bootstrap.sh"; chmod 755 "$A/Resources/bootstrap.sh"; }
 xattr -w com.apple.provenance x "$A/Resources/app/bin/x"      # a ditto ebből ._* bejegyzést csinálna, ha nem kapna --noextattr-t
 [ -z "${HAMIS_SZIVARGAS:-}" ] || printf '%s\n' "$HAMIS_SZIVARGAS" > "$A/Resources/app/bin/szivarog"
-printf '#!/bin/sh\nexit 0\n' > "$A/MacOS/Strings"; chmod 755 "$A/MacOS/Strings"
+# valódi (universal) Mach-O: a kiadás-gát a `vtool -show-build` minos-át olvassa; a hamis építő a plist- és a bináris-minimumot külön állítja
+printf 'int main(void){return 0;}\n' > "$KI/m.c"
+/usr/bin/clang -arch arm64 -arch x86_64 -mmacosx-version-min="${HAMIS_MINOS:-13.0}" -o "$A/MacOS/Strings" "$KI/m.c" 2>/dev/null || { echo "hamis epit: clang" >&2; exit 66; }
+rm -f "$KI/m.c"
 cat > "$A/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>Strings</string>
-<key>CFBundleIdentifier</key><string>app.stringsboard.Strings</string></dict></plist>
+<key>CFBundleIdentifier</key><string>app.stringsboard.Strings</string>
+<key>LSMinimumSystemVersion</key><string>${HAMIS_PLIST_MIN:-13.0}</string></dict></plist>
 PL
 '''
 
@@ -294,3 +299,67 @@ def test_belso_gat_a_jegyzeten_ha_elerheto(kornyezet, tmp_path):
     p = build(repo, dict(env, RS_BELSO_GAT=str(gat)))
     assert p.returncode == 1 and "belső szivárgás-gát leletet talált" in p.stderr, p.stdout + p.stderr
     assert not (repo / "dist" / "RELEASE-NOTES.md").exists()
+
+
+# ------------------------------------------- a bundle-ben a frissítő is: Contents/Resources/bootstrap.sh
+
+def test_a_bundle_ban_ott_a_bootstrap_sh(kornyezet):
+    repo, env, *_ = kornyezet
+    p = build(repo, env)
+    assert p.returncode == 0, p.stdout + p.stderr
+    kibont = repo.parent / "unzip-bs"
+    subprocess.run(["unzip", "-q", str(repo / "dist" / "Strings-9.8.7.6-macos.zip"), "-d", str(kibont)], check=True)
+    b = kibont / "Strings.app" / "Contents" / "Resources" / "bootstrap.sh"
+    assert b.is_file() and os.access(b, os.X_OK) and b.read_bytes() == (GYOKER / "bootstrap.sh").read_bytes()
+
+
+def test_hianyzo_bundle_beli_bootstrap_megallitja_a_zip_et(kornyezet):
+    repo, env, *_ = kornyezet
+    p = build(repo, dict(env, HAMIS_NINCS_BOOTSTRAP="1"))
+    assert p.returncode == 1 and "Contents/Resources/bootstrap.sh" in p.stderr, p.stdout + p.stderr
+    assert not list((repo / "dist").glob("*.zip"))
+
+
+# ------------------------------------------- minimum macOS: a plist és a bináris minos-a egyezzen (mindkét arch)
+
+def test_minimum_egyezes_eseten_elkeszul(kornyezet):
+    repo, env, *_ = kornyezet
+    p = build(repo, dict(env, HAMIS_MINOS="13.0", HAMIS_PLIST_MIN="13.0"))
+    assert p.returncode == 0 and "minimum macOS: 13.0" in p.stdout, p.stdout + p.stderr
+
+
+def test_a_regi_allapot_plist_13_3_binaris_13_0_megall(kornyezet):
+    """A 0.4.3.8 valódi hibája: a plist 13.3-at kért, a bináris 13.0-t. A kiadás-gát ezt elkapja."""
+    repo, env, *_ = kornyezet
+    p = build(repo, dict(env, HAMIS_MINOS="13.0", HAMIS_PLIST_MIN="13.3"))
+    assert p.returncode == 1 and "minimum" in p.stderr and "13.3" in p.stderr and "13.0" in p.stderr, p.stdout + p.stderr
+    assert not list((repo / "dist").glob("*.zip"))
+
+
+def test_fordito_oldali_eltoles_is_megall(kornyezet):
+    repo, env, *_ = kornyezet
+    p = build(repo, dict(env, HAMIS_MINOS="14.0", HAMIS_PLIST_MIN="13.0"))
+    assert p.returncode == 1 and "minimum" in p.stderr, p.stdout + p.stderr
+    assert not list((repo / "dist").glob("*.zip"))
+
+
+def test_a_minimum_ertek_normalizalt_osszevetese(kornyezet):
+    """13 és 13.0 ugyanaz (a plist rövidebben is írhatja); 13.0 ≠ 13.0.1."""
+    repo, env, *_ = kornyezet
+    assert build(repo, dict(env, HAMIS_MINOS="13.0", HAMIS_PLIST_MIN="13")).returncode == 0
+    p = build(repo, dict(env, HAMIS_MINOS="13.0", HAMIS_PLIST_MIN="13.0.1"))
+    assert p.returncode == 1 and "minimum" in p.stderr
+
+
+def test_a_gat_a_masik_architekturat_is_nezi(kornyezet, tmp_path):
+    """Csak az egyik arch minos-a tér el: a gát akkor is megáll (nem elég az első szelet)."""
+    repo, env, *_ = kornyezet
+    hamis = tmp_path / "vtool-gyujto"
+    hamis.mkdir()
+    # a valódi vtool-t becsomagoló szkript: az x86_64 szelet minos-át 13.3-ra hamisítja
+    (hamis / "vtool").write_text('''#!/bin/bash
+/usr/bin/vtool "$@" | { if [ "$2" = x86_64 ]; then sed 's/minos 13.0/minos 13.3/'; else cat; fi; }
+''')
+    (hamis / "vtool").chmod(0o755)
+    p = build(repo, dict(env, PATH=str(hamis) + os.pathsep + env["PATH"], HAMIS_MINOS="13.0", HAMIS_PLIST_MIN="13.0"))
+    assert p.returncode == 1 and "x86_64" in p.stderr, p.stdout + p.stderr

@@ -9,7 +9,10 @@
 #   --cel <mappa>      a telepítés helye (alap: /Applications, ha írható, különben ~/Applications)
 #   --nem-indit        telepít, de nem indítja el az appot
 #   --helyi [<mappa>]  helyi kézbesítés: a mappában SHA256SUMS és a Strings-<verzió>-macos.zip (alap: a szkript mappája)
+#   --var-kilepesre <pid>  a futó-példány kapu ELŐTT legfeljebb 60 mp-ig várja, hogy a <pid> folyamat kilépjen (az app saját
+#                      frissítése: az app kilép, a csere utána megy); ha nem lép ki, HIBA, és semmi nem változik
 #   STRINGS_ALAP_URL=<cím>   az alap-URL felülírása (próbához)
+#   STRINGS_VAR_MP=<mp>      a --var-kilepesre várakozási korlátja (alap: 60; csak próbához)
 #
 # Mit csinál: a SHA256SUMS-t és a zipet ideiglenes mappába tölti, ellenőrzi a sha256-ot, kicsomagolja, ellenőrzi az
 # aláírás épségét és az azonosítót, megáll, ha a Strings fut, a régi példányt két átnevezéssel cseréli az újra (a régit csak a
@@ -34,6 +37,8 @@ Kapcsolók:
   --cel <mappa>      a telepítés helye (alap: /Applications, ha írható, különben ~/Applications)
   --nem-indit        telepít, de nem indítja el az appot
   --helyi [<mappa>]  helyi kézbesítés: a mappában SHA256SUMS és a Strings-<verzió>-macos.zip
+  --var-kilepesre <pid>  a futó-példány kapu előtt legfeljebb 60 mp-ig várja, hogy a <pid> folyamat kilépjen; ha nem lép ki, hiba,
+                     és semmi nem változik (az app saját frissítéséhez: az app kilép, a csere utána megy)
   -h, --help         ez a súgó
   STRINGS_ALAP_URL=<cím>   az alap-URL felülírása (próbához)
 
@@ -163,8 +168,27 @@ futas_kapu() {  # futas_kapu <cél-app> [<törlendő ideiglenes példány>]: kil
   esac
 }
 
+pid_el_e() {  # pid_el_e <pid>: él-e a folyamat (a `kill -0` más fiók folyamatára is hamisat ad: azt a `ps` még látja)
+  kill -0 "$1" 2>/dev/null && return 0
+  [ -n "$(ps -p "$1" -o pid= 2>/dev/null | tr -d ' ')" ]
+}
+
+kilepesre_var() {  # kilepesre_var <pid>: legfeljebb STRINGS_VAR_MP (alap 60) mp-ig vár, hogy a pid kilépjen; különben HIBA
+  local pid="$1" korlat="${STRINGS_VAR_MP:-60}" kor=0 max
+  case "$korlat" in ''|*[!0-9]*) hiba "a STRINGS_VAR_MP egész szám (másodperc) kell legyen" 2 ;; esac
+  [ "$pid" != "$$" ] || hiba "a --var-kilepesre nem várhatja meg saját magát" 2
+  max=$((korlat * 5))                                  # 0,2 mp-es lépések (a $SECONDS egész másodperc-határra kerekít: pontatlan lenne)
+  if pid_el_e "$pid"; then mond "Várakozás a Strings kilépésére (legfeljebb $korlat mp)..."; fi
+  while pid_el_e "$pid"; do
+    [ "$kor" -lt "$max" ] ||
+      hiba "A Strings ($pid) $korlat mp alatt sem lépett ki, ezért nem frissítek. Semmi nem változott; lépj ki belőle (⌘Q), és próbáld újra."
+    sleep 0.2
+    kor=$((kor + 1))
+  done
+}
+
 main() {
-  local alap="" cel_mappa="" nem_indit=0 parancs=0 helyi=0 helyi_mappa=""
+  local alap="" cel_mappa="" nem_indit=0 parancs=0 helyi=0 helyi_mappa="" var_pid=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --parancs) parancs=1; shift ;;
@@ -173,8 +197,11 @@ main() {
       --helyi)
         helyi=1; shift
         if [ -n "${1:-}" ] && [ "${1#-}" = "$1" ]; then helyi_mappa="$1"; shift; fi ;;
+      --var-kilepesre)
+        case "${2:-}" in ''|*[!0-9]*|0*) hiba "a --var-kilepesre pozitív folyamatszámot (pid) vár" 2 ;; esac
+        var_pid="$2"; shift 2 ;;
       -h|--help) sugo; return 0 ;;
-      *) hiba "ismeretlen kapcsoló: $1 (használat: bootstrap.sh [--parancs] [--cel <mappa>] [--nem-indit] [--helyi [<mappa>]])" 2 ;;
+      *) hiba "ismeretlen kapcsoló: $1 (használat: bootstrap.sh [--parancs] [--cel <mappa>] [--nem-indit] [--helyi [<mappa>]] [--var-kilepesre <pid>])" 2 ;;
     esac
   done
 
@@ -232,6 +259,7 @@ main() {
     [ "$regi" = "$AZONOSITO" ] ||
       hiba "A célhelyen már van egy másik app ($cel, azonosító: '${regi:-ismeretlen}') — nem írom felül; töröld vagy nevezd át, ha ez tényleg a tiéd."
   fi
+  [ -z "$var_pid" ] || kilepesre_var "$var_pid"       # a futó-példány kapu ELŐTT: az app (a hívó) kilépése után mehet tovább
   futas_kapu "$cel"
 
   # a korábbi, megszakadt futás maradéka a célmappában (CSAK a futó-példány ellenőrzés UTÁN: ha a Strings fut / nem eldönthető, semmit nem törlünk): csak a SAJÁT `.Strings.uj.<pid>` / `.Strings.regi.<pid>` mintájú, a SAJÁT

@@ -16,7 +16,12 @@
 //   ejtés-kezelőt; "szoveg" — nem fájl-húzás: a döntés a stderr-re megy) ·
 //   REDSTRING_PROBA_MINDKIJELOL ("1" — az oldal elkészülte után a VALÓDI ⌘A menü-akciót futtatja; "szerkeszt" —
 //   előbb egy kártya-szövegmezőt szerkesztésbe tesz; "masik" — egy képernyőn kívüli, átlátszó segédablak szövegmezővel a
-//   kulcsablak; "dontes" — a döntő feltétel három esete közvetlenül; az ágat és a kijelölés számait a stderr-re írja).
+//   kulcsablak; "dontes" — a döntő feltétel három esete közvetlenül; az ágat és a kijelölés számait a stderr-re írja) ·
+//   REDSTRING_PROBA_FRISSITES (<verzió>, pl. "0.4.4.1" — rejtett módban IS: az oldal betöltése után egyszer, ~3 mp késleltetéssel
+//   ugyanazt a belső `frissites(verzio:)` függvényt hívja, mintha a felület a híd `frissites` tettjét küldte volna — ugyanazok az
+//   ellenőrzések (regex, szigorúan újabb verzió, „folyamatban” jelző, a mappa és a zip megléte), a függő frissítés + kilépés út;
+//   a választ a stderr-re írja. Biztonság: a környezeti változót csak az indító (a helyi felhasználó) állíthatja, a weboldal nem
+//   éri el, ezért új támadási felületet nem nyit; a függvény ugyanúgy csak a saját, szerver-ellenőrzött frissites/<v>/ mappából dolgozik).
 
 import Cocoa
 import WebKit
@@ -465,6 +470,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var leallitasFolyamatban = false
     var kulcs: String?             // a hitelesítő kulcs (csak a publikus buildben: port_felhasznalonkent)
     var mentesNelkulKilep = false  // a tulajdonos a „Kilépés mentés nélkül” gombot választotta
+    var frissitesFolyamatban = false          // a „frissites” tett elfogadva, a kilépés még nem dőlt el (vagy már megy)
+    var fuggoFrissites: (() -> Void)?         // a függő frissítés: a bootstrap indítása; CSAK a tényleges kilépéskor fut (leallitEsKilep)
+    var probaFrissitesLefutott = false
 
     // MARK: Indulás
 
@@ -720,6 +728,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             mappaValaszt(valasz: replyHandler)
         case "ujrainditas":
             ujraindit(valasz: replyHandler)
+        case "frissites":
+            frissites(verzio: uz["verzio"] as? String, valasz: replyHandler)
         case "hatter":
             guard let hex = uz["szin"] as? String, let v = hatterHexbol(hex) else { replyHandler(nil, "hibás szín"); return }
             ablak.backgroundColor = szinHex(v)
@@ -770,6 +780,117 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         do { try p.run() } catch { valasz(nil, "az újraindítás nem indítható"); return }
         valasz(true, nil)
         NSApp.terminate(nil)
+    }
+
+    /// „Frissítés és újraindítás”: a szerver (`POST /api/frissites/letolt`) már letöltötte és sha256-tal ellenőrizte a csomagot a
+    /// `~/Library/Application Support/Strings/frissites/<verzió>/` mappába. A felülettől CSAK a verzió-szöveg jön (regexszel
+    /// ellenőrizve; szigorúan újabb kell legyen a futónál; egyszerre egy frissítés), az utat ez a függvény építi maga; ellenőrzi, hogy
+    /// ott van a SHA256SUMS és a zip. Aztán NEM indít azonnal: feljegyzi a függő frissítést (`fuggoFrissites`), és `NSApp.terminate`-et
+    /// hív. A bootstrap (`bootstrap.sh --helyi <mappa> --var-kilepesre <saját pid> --cel <a bundle szülőmappája>`, kimenet:
+    /// `frissites/naplo.txt`, hozzáfűzve, időbélyeges fejléccel) akkor indul, amikor a kilépés már eldőlt: `leallitEsKilep`,
+    /// közvetlenül a `reply(toApplicationShouldTerminate: true)` előtt. Ha a kilépés elmarad (`mentesNemSikerult` →
+    /// `reply(…: false)`), a függő frissítés törlődik (`fuggoFrissitesMegszakit`), és a felület `window.redstring.frissitesMegszakadt()`-et kap.
+    /// A csere (idegen-bundle-, aláírás-, futó-példány-gát, visszaállítás) a bootstrapé: hibánál a régi marad.
+    /// Rejtett módban (próba) csak a verzió-szöveget ellenőrzi, igent mond, és nem indít semmit (kivéve REDSTRING_PROBA_FRISSITES).
+    func frissites(verzio: String?, valasz: @escaping (Any?, String?) -> Void) {
+        guard let v = verzio, v.range(of: "^[0-9]+(\\.[0-9]+){1,3}$", options: .regularExpression) != nil else {
+            valasz(nil, "hibás verzió"); return
+        }
+        if rejtve && ProcessInfo.processInfo.environment["REDSTRING_PROBA_FRISSITES"] == nil { valasz(true, nil); return }
+        if frissitesFolyamatban { valasz(nil, "a frissítés már folyamatban van"); return }
+        if leallitasFolyamatban { valasz(nil, "a kilépés már folyamatban van"); return }
+        // a kért verzió szigorúan újabb legyen a futónál (numerikusan, tagonként)
+        guard let mostani = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              let ms = Self.verzioSzamok(mostani), let us = Self.verzioSzamok(v), Self.ujabb(us, ms) else {
+            valasz(nil, "a kért verzió nem újabb a futónál"); return
+        }
+        let fm = FileManager.default
+        let alap = homeMappa() + "/Library/Application Support/Strings/frissites"
+        let mappa = alap + "/" + v
+        let zip = mappa + "/Strings-\(v)-macos.zip"
+        let sums = mappa + "/SHA256SUMS"
+        func kozonseges(_ ut: String) -> Bool {      // közönséges fájl (nem szimlink, nem mappa)
+            guard let a = try? fm.attributesOfItem(atPath: ut) else { return false }
+            return (a[.type] as? FileAttributeType) == .typeRegular
+        }
+        guard kozonseges(zip), kozonseges(sums) else { valasz(nil, "a letöltött csomag nincs meg — töltsd le újra"); return }
+        let bundle = Bundle.main.bundlePath
+        guard (bundle as NSString).lastPathComponent == "Strings.app" else { valasz(nil, "a frissítés csak a Strings.app nevű telepítésre megy"); return }
+        let cel = (bundle as NSString).deletingLastPathComponent
+        let bootstrap = bundle + "/Contents/Resources/bootstrap.sh"
+        guard kozonseges(bootstrap) else { valasz(nil, "a frissítő nincs a csomagban"); return }
+        guard fm.isWritableFile(atPath: cel) else { valasz(nil, "a telepítési hely nem írható"); return }
+        // A bootstrap INDÍTÁSA a tényleges kilépésre vár: itt csak feljegyezzük a függő frissítést (a naplót és a folyamatot a
+        // `fuggoFrissitesIndit` nyitja / indítja, a leallitEsKilep-ből, közvetlenül a kilépés megerősítése előtt). Ha a kilépés
+        // elmarad (Mégsem), a `fuggoFrissitesMegszakit` törli.
+        let regi = mostani
+        fuggoFrissites = {
+            // a napló: hozzáfűzve (O_APPEND), a fájl a gyerek kimenete is; túl nagyra nőtt napló újrakezdődik
+            let naplo = alap + "/naplo.txt"
+            if let a = try? fm.attributesOfItem(atPath: naplo), let m = a[.size] as? NSNumber, m.intValue > 1_000_000 { try? fm.removeItem(atPath: naplo) }
+            let fd = open(naplo, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+            guard fd >= 0 else {
+                FileHandle.standardError.write(Data("frissítés: a napló nem nyitható meg, a frissítő nem indult\n".utf8)); return
+            }
+            let naploKezelo = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            let ido = ISO8601DateFormatter().string(from: Date())
+            naploKezelo.write(Data("=== \(ido) frissítés: \(regi) -> \(v) ===\n".utf8))
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = [bootstrap, "--helyi", mappa, "--var-kilepesre", String(getpid()), "--cel", cel]
+            p.standardInput = FileHandle.nullDevice
+            p.standardOutput = naploKezelo
+            p.standardError = naploKezelo
+            do { try p.run() } catch { naploKezelo.write(Data("[HIBA] a frissítő nem indítható\n".utf8)) }
+        }
+        frissitesFolyamatban = true
+        valasz(true, nil)
+        NSApp.terminate(nil)
+    }
+
+    /// Verzió-szöveg → négy szám (legfeljebb négy tag, a hiányzó 0); nem értelmezhető → nil.
+    static func verzioSzamok(_ s: String) -> [Int]? {
+        guard s.range(of: "^[0-9]+(\\.[0-9]+){0,3}$", options: .regularExpression) != nil else { return nil }
+        let reszek = s.split(separator: ".")
+        let tagok = reszek.compactMap { Int($0) }
+        guard tagok.count == reszek.count else { return nil }
+        return tagok + [Int](repeating: 0, count: 4 - tagok.count)
+    }
+
+    /// Szigorúan újabb-e `a` a `b`-nél (tagonként, numerikusan: 0.4.10 > 0.4.9).
+    static func ujabb(_ a: [Int], _ b: [Int]) -> Bool {
+        for (x, y) in zip(a, b) where x != y { return x > y }
+        return false
+    }
+
+    /// A kilépés eldőlt (ez a hívás a `reply(toApplicationShouldTerminate: true)` előtt van): ha van függő frissítés, most indul
+    /// a bootstrap — ő a `--var-kilepesre` miatt megvárja a pid kilépését (legfeljebb 60 mp, a mostantól számítva).
+    func fuggoFrissitesIndit() {
+        guard let indit = fuggoFrissites else { return }
+        fuggoFrissites = nil
+        indit()
+    }
+
+    /// A kilépés megszakadt (a mentés nem sikerült → `reply(…: false)`): a függő frissítés törlődik, a felület értesül.
+    func fuggoFrissitesMegszakit() {
+        guard fuggoFrissites != nil || frissitesFolyamatban else { return }
+        fuggoFrissites = nil
+        frissitesFolyamatban = false
+        webView.evaluateJavaScript("window.redstring?.frissitesMegszakadt?.()") { _, _ in }
+    }
+
+    /// Csak a próbához (REDSTRING_PROBA_FRISSITES=<verzió>, rejtett módban is): az oldal betöltése után egyszer, ~3 mp késleltetéssel
+    /// ugyanazt a `frissites(verzio:)` függvényt hívja, mintha a felület a híd tettjét küldte volna; a választ a stderr-re írja.
+    func probaFrissitesIndit() {
+        guard !probaFrissitesLefutott, sajatEredet(webView.url),
+              let v = ProcessInfo.processInfo.environment["REDSTRING_PROBA_FRISSITES"] else { return }
+        probaFrissitesLefutott = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [self] in
+            FileHandle.standardError.write(Data("próba-frissítés: hívás \(v)\n".utf8))
+            frissites(verzio: v) { ertek, hiba in
+                FileHandle.standardError.write(Data("próba-frissítés: válasz=\(ertek.map { "\($0)" } ?? "nil") hiba=\(hiba ?? "nincs")\n".utf8))
+            }
+        }
     }
 
     /// A Beállítások „Mappa cseréje”: csak MAPPA választható (új mappa létrehozása is), egyetlen út a válasz. A szerver a
@@ -839,6 +960,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         probaEjtesHaKesz(hatra: 100)
         probaMindKijelolHaKesz(hatra: 100)
+        probaFrissitesIndit()
     }
 
     /// Csak a próbához (--rejtve + REDSTRING_PROBA_MINDKIJELOL): megvárja a felületet (a valódi felületen ≥ 3 kártya
@@ -1102,7 +1224,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     /// A kilépés folytatása: a SAJÁT gyerek leállítása, aztán a kilépés megerősítése.
     func leallitEsKilep() {
-        gyerekLeallit { naMain { NSApp.reply(toApplicationShouldTerminate: true) } }
+        gyerekLeallit {
+            naMain {
+                self.fuggoFrissitesIndit()      // a kilépés eldőlt: ITT indul a bootstrap (a 60 mp a tényleges kilépéstől számít)
+                NSApp.reply(toApplicationShouldTerminate: true)
+            }
+        }
     }
 
     /// A mentés nem `true`-val ért véget (false, JS-hiba vagy időtúllépés): nem lépünk ki némán.
@@ -1116,6 +1243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         // A modális ablak a „terminateLater” futásciklus-módjában nem megbízható: előbb visszavonjuk a kilépést
         // (az app fut tovább, a következő kilépés újra mentést kér), a kérdés már a rendes ciklusban fut le.
         leallitasFolyamatban = false
+        fuggoFrissitesMegszakit()      // a kilépés elmarad: a függő frissítés törlődik, a felület értesül
         NSApp.reply(toApplicationShouldTerminate: false)
         DispatchQueue.main.async { [self] in
             let a = NSAlert()

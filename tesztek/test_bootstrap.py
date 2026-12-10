@@ -630,3 +630,83 @@ def test_a_gat_gep_oldali_tesztje_hamis_inditoval():
         os.environ.pop(mod.ENGEDELY_ENV, None)
         if old is not None:
             os.environ[mod.ENGEDELY_ENV] = old
+
+
+# --- --var-kilepesre <pid>: az app saját frissítése — a futó-példány kapu ELŐTT megvárja a hívó kilépését -----------------------------
+
+def _alvo_folyamat(mp):
+    """Egy `sleep` gyerekfolyamat (nem `.app` alatti program: a gazda-indítás gát nem fogja). A hívó zárja (`kill` PID szerint)."""
+    return subprocess.Popen(["sleep", str(mp)])
+
+
+def test_var_kilepesre_eleo_pid_idokorlatnal_hiba_semmi_nem_valtozik(k):
+    tmp, home, cel, env = k
+    ok = kiadas_keszit(tmp / "ok", jel="regi")
+    assert futtat(env, "--helyi", str(ok), "--cel", str(cel), "--nem-indit").returncode == 0
+    uj = kiadas_keszit(tmp / "uj", jel="uj")
+    alvo = _alvo_folyamat(60)
+    try:
+        t0 = time.monotonic()
+        p = futtat(env, "--helyi", str(uj), "--cel", str(cel), "--nem-indit", "--var-kilepesre", str(alvo.pid), STRINGS_VAR_MP="2")
+        telt = time.monotonic() - t0
+        assert p.returncode == 1 and "sem lépett ki" in p.stderr, p.stdout + p.stderr
+        assert "✅" not in p.stdout
+        assert telt >= 1.8, "tényleg várt a korlátig (%.1f s)" % telt
+        assert (cel / "Strings.app" / "Contents" / "Resources" / "jel.txt").read_text() == "regi", "a régi példány érintetlen"
+        assert [p.name for p in cel.iterdir()] == ["Strings.app"], "nem marad átmeneti fájl"
+        assert ideiglenes_maradt(tmp) == []
+    finally:
+        alvo.kill()
+        alvo.wait()
+
+
+def test_var_kilepesre_a_kilepo_pid_utan_tovabbmegy(k):
+    tmp, home, cel, env = k
+    ok = kiadas_keszit(tmp / "ok", jel="regi")
+    assert futtat(env, "--helyi", str(ok), "--cel", str(cel), "--nem-indit").returncode == 0
+    uj = kiadas_keszit(tmp / "uj", jel="uj")
+    alvo = _alvo_folyamat(2)                     # 2 mp múlva magától kilép
+    threading.Thread(target=alvo.wait, daemon=True).start()     # learatja (zombi pid-re a `kill -0` még igent mondana; az appot a launchd arat)
+    try:
+        p = futtat(env, "--helyi", str(uj), "--cel", str(cel), "--nem-indit", "--var-kilepesre", str(alvo.pid), STRINGS_VAR_MP="30")
+        assert p.returncode == 0, p.stdout + p.stderr
+        assert "Várakozás" in p.stdout, "pozitív kontroll: tényleg élt, amikor a bootstrap elindult"
+        assert (cel / "Strings.app" / "Contents" / "Resources" / "jel.txt").read_text() == "uj"
+    finally:
+        alvo.kill()
+        alvo.wait()
+
+
+def test_var_kilepesre_mar_kilepett_pid_nem_var(k):
+    tmp, home, cel, env = k
+    ki = kiadas_keszit(tmp / "ki")
+    alvo = _alvo_folyamat(0)
+    alvo.wait()                                  # lezárt, learatott folyamat: a pid nincs többé
+    t0 = time.monotonic()
+    p = futtat(env, "--helyi", str(ki), "--cel", str(cel), "--nem-indit", "--var-kilepesre", str(alvo.pid), STRINGS_VAR_MP="30")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "Várakozás" not in p.stdout and time.monotonic() - t0 < 25
+
+
+@pytest.mark.parametrize("pid", ["", "abc", "0", "-5", "12x"])
+def test_var_kilepesre_ervenytelen_pid_hasznalati_hiba(k, pid):
+    tmp, home, cel, env = k
+    ki = kiadas_keszit(tmp / "ki")
+    p = futtat(env, "--helyi", str(ki), "--cel", str(cel), "--nem-indit", "--var-kilepesre", pid)
+    assert p.returncode == 2 and "pid" in p.stderr, p.stdout + p.stderr
+    assert list(cel.iterdir()) == []
+
+
+def test_var_kilepesre_nincs_megadva_nem_var(k):
+    """Kapcsoló nélkül a viselkedés változatlan: a (kihagyott) várakozás nem fut, a telepítés a régi úton megy."""
+    tmp, home, cel, env = k
+    ki = kiadas_keszit(tmp / "ki")
+    p = futtat(env, "--helyi", str(ki), "--cel", str(cel), "--nem-indit")
+    assert p.returncode == 0 and "Várakozás" not in p.stdout
+
+
+def test_var_kilepesre_a_sugoban_es_a_fejlecben(k):
+    tmp, home, cel, env = k
+    p = futtat(env, "--help")
+    assert p.returncode == 0 and "--var-kilepesre" in p.stdout
+    assert "--var-kilepesre" in (GYOKER / "bootstrap.sh").read_text().split("set -euo pipefail")[0]
